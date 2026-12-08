@@ -12,6 +12,36 @@
     "EDE"
   ],
   "result": {
-    "id": "lumenmirror:magic_mirror"
+    "id": "minecraft:compass",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "lumenmirror": "magic_mirror"
+      },
+      "minecraft:item_name": {
+        "translate": "item.lumenmirror.magic_mirror",
+        "fallback": "Magic Mirror"
+      },
+      "minecraft:lore": [
+        {
+          "translate": "lumenmirror.tooltip.use",
+          "fallback": "Right-click to pick a place and travel there",
+          "color": "gray",
+          "italic": false
+        }
+      ],
+      "minecraft:max_stack_size": 1,
+      "minecraft:max_damage": 64,
+      "minecraft:damage": 0,
+      "minecraft:rarity": "rare",
+      "minecraft:repairable": {
+        "items": "#lumenmirror:repair_materials"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "lumenmirror:magic_mirror"
+        ]
+      }
+    }
   }
 }

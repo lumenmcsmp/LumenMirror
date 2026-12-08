@@ -3,7 +3,7 @@
   "id": "lumenmirror",
   "version": "${version}",
   "name": "LumenMirror",
-  "description": "A magic mirror that teleports you to the places your server saved, with a durability or XP cost, a cooldown and safe landings. The server decides every trip.\n\nReport issues to: https://github.com/lumenmcsmp/LumenMirror/issues",
+  "description": "A magic mirror that teleports you to the places your server saved, with a durability or XP cost, a cooldown and safe landings. The server decides every trip.\n\nWorks for clients without the mod (they see a renamed compass and a chat list).\n\nReport issues to: https://github.com/lumenmcsmp/LumenMirror/issues",
   "authors": [
     "LumenMC"
   ],
@@ -14,6 +14,9 @@
   },
   "license": "MIT",
   "environment": "*",
+  "custom": {
+    "lumenmirror:client": "optional: registers no items, blocks or entities, so clients without the mod can join (Fabric registry sync has nothing to compare)"
+  },
   "entrypoints": {
     "main": [
       "dev.lumenmc.mirror.LumenMirror"

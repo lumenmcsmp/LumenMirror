@@ -1,6 +1,6 @@
 # LumenMirror
 
-A magic mirror for Fabric (Minecraft 26.3, client and server). Right-click it, pick one of your server's saved places, and travel there. The server decides every trip.
+A magic mirror for Fabric (Minecraft 26.3). Install it on the server; the client mod is optional (nobody is forced to have it). Right-click it, pick one of your server's saved places, and travel there. The server decides every trip.
 
 **Report issues to:** https://github.com/lumenmcsmp/LumenMirror/issues
 
@@ -9,7 +9,7 @@ A magic mirror for Fabric (Minecraft 26.3, client and server). Right-click it, p
 ## How it works
 - Craft the **Magic Mirror** (4 diamonds, 4 ender pearls, 1 glass pane; the recipe is a normal datapack recipe, change it freely).
 - Hold it and right-click. A list opens with the places the server marked for the mirror: search, filter by category (base, granja, proyecto, otro), see the cost and the cooldown, press **Teleport**.
-- No key and no command: the screen only opens by using the item. The mod must be on the client and on the server.
+- No key: the screen opens by using the item. The mod is needed on the server only; with the mod on the client you get the screen, without it a clickable chat list (see below).
 
 ## What the server checks (every time, at the moment of the trip)
 - A valid mirror is in a hand. The place id exists and is marked for the mirror. The client only sends the id: coordinates, dimension and cost always come from the server.
@@ -65,11 +65,24 @@ public record Place(String id, String name, String category, String dimension, d
 Needs the **SlayCraft Server** mod (1.10.0 or newer) with its panel writes configured (`config/slaycraft-server/panel.json`). Without it the button and the marker are hidden or refuse. LumenMirror never talks to the panel itself, only to that mod's Java API, through one isolated adapter class (`SlayCraftBackend`) behind the `SavePlaceBackend` interface.
 
 - **Save this place** button in the mirror screen, visible only to operators (permission level 2). It opens a dialog (name, category base/otro, note). The server checks again that you are an operator, holding a mirror, validates the text (name 1-64, note up to 300), takes **your own** dimension and block position (Overworld or Nether only) and asks the panel to save it with source `game`. The answer (saved, name taken, panel full, rate limited, panel unreachable, not configured...) shows in your language, and the list refreshes. Limit: 10 saves per hour per player (SlayCraft's own limit).
-- **Place Marker** item (`lumenmirror:place_marker`, give it with `/give`; it is also in the Tools tab). An operator right-clicks a block with it, a dialog asks for name and category, and the server places a marker and saves a place with source `block`. The place is saved standing on top of the marker and its reference is the block position, so placing a marker at the same spot again updates the same place instead of creating a duplicate.
+- **Place Marker** item (an echo shard with custom data; operators get it with `/lumenmirror give marker`; it needs the mod on the client for its dialog). An operator right-clicks a block with it, a dialog asks for name and category, and the server places a marker and saves a place with source `block`. The place is saved standing on top of the marker and its reference is the block position, so placing a marker at the same spot again updates the same place instead of creating a duplicate.
 - Breaking a marker: only operators can. The lodestone and the local marker are removed and the item is given back, but the **place stays in the panel** (the game has no way to delete places): delete it there. If a marker's block is destroyed some other way (explosion, piston), the marker is forgotten within a few seconds, and the place also stays.
 
 ### Why the marker is a vanilla lodestone
-The marker is a normal item that places a vanilla **lodestone**; the world's marker list (`world/lumenmirror/markers.json`) is what makes that lodestone a marker. No custom block is registered, so the placed block looks and loads like any lodestone for every client and nothing breaks in a world. The item itself still needs the mod on the client (the mirror already does). Trade-offs: lodestones placed by hand are never markers, and a marker looks like a lodestone (a compass can be linked to it, by design of the vanilla block). Waystones were not used, as decided.
+The marker is a normal item that places a vanilla **lodestone**; the world's marker list (`world/lumenmirror/markers.json`) is what makes that lodestone a marker. No custom block is registered, so the placed block looks and loads like any lodestone for every client and nothing breaks in a world. Trade-offs: lodestones placed by hand are never markers, and a marker looks like a lodestone (a compass can be linked to it, by design of the vanilla block). Waystones were not used, as decided.
+
+## Compatibility: clients without the mod (Compatibilidad: clientes sin mod)
+LumenMirror registers **nothing**: no items, blocks, entities, menus or data components. So Fabric's registry sync has nothing to compare and vanilla and Fabric clients without the mod join normally.
+
+- **Magic Mirror** = a vanilla `minecraft:compass` with `custom_data {lumenmirror:"magic_mirror"}`, a custom name, lore, `max_stack_size 1`, `max_damage 64`, `damage`, `repairable` (tag `lumenmirror:repair_materials`) and `custom_model_data` string `lumenmirror:magic_mirror`.
+- **Place Marker** = a vanilla `minecraft:echo_shard` with `custom_data {lumenmirror:"place_marker"}`, stack size 16.
+- The server recognises them by `custom_data` only; a plain compass or echo shard does nothing. The recipe (data pack, `data/lumenmirror/recipe/magic_mirror.json`) builds the same stack through `result.components`; a test checks it equals the one the mod creates.
+- Look: clients **with** the mod get a custom model (the resource pack overrides `minecraft:item/compass` and `echo_shard` and switches on `custom_model_data`, keeping the vanilla compass as fallback and a different texture when the mirror is broken). Clients **without** it see a normal compass / echo shard named "Magic Mirror" / "Place Marker" (English text; the name carries its own fallback).
+- Using the mirror: with the mod on the client (channel `open_v2` declared) the screen opens. Without it, the server prints a **numbered chat list** of the reachable places; each is a click (`run_command`) on an internal command, `/lumenmirror go <id>`. That command is not advertised, needs permission level 0, and goes through exactly the same checks as the screen (mirror in hand, place marked for the mirror, cooldown, cost, combat, vehicle, safe landing, rate limit). Blocked places are listed in grey with the reason. At most 40 places are shown. Chat messages are in English or Spanish by the player's language.
+- The Place Marker's name/category dialog needs the mod on the operator's client (operators without it get a message).
+- The vanilla compass no longer links to a lodestone when it is the mirror: right-clicking a lodestone with the mirror opens the mirror.
+- Operators: `/lumenmirror give mirror|marker [player]`.
+- Known limits: the mirror is still a compass for other recipes (recovery compass, maps) and a plain compass in an anvil repairs a few points of a mirror (worse than ender pearls, so no real exploit); a creative-mode player can forge the custom data, as with any item; the mirror's "broken" lore line is gone (use the durability bar; using it says it is broken). The mod overrides `assets/minecraft/items/compass.json` and `echo_shard.json`, so another resource pack that replaces the same files may win.
 
 ## Network
 Versioned channels: `lumenmirror:open_v2` (S2C), `lumenmirror:teleport_v2` (C2S: place id + nonce), `lumenmirror:result_v2` (S2C). Saving adds `lumenmirror:can_edit_v1` (S2C flag sent before the list), `save_place_v1` (C2S: kind, name, category, note, nonce), `save_result_v1` (S2C) and `open_marker_v1` (S2C). The list channel is unchanged, so a 0.1.0 client still opens the mirror (without the save button); old clients simply cannot use the new features.

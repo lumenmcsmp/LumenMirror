@@ -22,7 +22,7 @@
   "lumenmirror.dimension.the_end": "End",
   "lumenmirror.no_lumenui": "LumenMirror needs the LumenUI mod on the client to show its list",
   "lumenmirror.no_server": "This server does not have LumenMirror",
-  "lumenmirror.no_client": "Your client needs LumenMirror to use the mirror",
+  "lumenmirror.no_client": "This needs the LumenMirror mod on your client",
   "lumenmirror.ok": "The mirror takes you to %1$s",
   "lumenmirror.cost.durability": "%1$s durability",
   "lumenmirror.cost.xp": "%1$s XP levels",
@@ -73,5 +73,8 @@
   "lumenmirror.marker.need_item": "Hold the Place Marker in your hand",
   "lumenmirror.marker.placed": "Marker \"%1$s\" placed and saved",
   "lumenmirror.marker.protected": "This is a place marker: only operators can remove it",
-  "lumenmirror.marker.removed": "Marker \"%1$s\" removed. The place stays in the panel: delete it there if you do not want it"
+  "lumenmirror.marker.removed": "Marker \"%1$s\" removed. The place stays in the panel: delete it there if you do not want it",
+  "lumenmirror.chat.header": "Magic Mirror: click a place to travel there",
+  "lumenmirror.chat.click": "Click to travel here",
+  "lumenmirror.chat.more": "...and %1$s more (use the mod to see them all)"
 }

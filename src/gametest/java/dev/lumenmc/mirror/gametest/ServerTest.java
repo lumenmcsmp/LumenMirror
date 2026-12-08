@@ -4,7 +4,7 @@ import dev.lumenmc.mirror.Config;
 import dev.lumenmc.mirror.Cooldowns;
 import dev.lumenmc.mirror.Gate;
 import dev.lumenmc.mirror.MirrorService;
-import dev.lumenmc.mirror.ModItems;
+import dev.lumenmc.mirror.MirrorItems;
 import dev.lumenmc.mirror.Place;
 import dev.lumenmc.mirror.PlaceProvider;
 import dev.lumenmc.mirror.PlaceProviders;
@@ -83,7 +83,7 @@ public class ServerTest implements ModInitializer {
     }
 
     private void giveMirror(int damage) {
-        ItemStack s = new ItemStack(ModItems.MAGIC_MIRROR);
+        ItemStack s = MirrorItems.createMirror();
         s.setDamageValue(damage);
         p.setItemInHand(InteractionHand.MAIN_HAND, s);
     }
@@ -132,7 +132,7 @@ public class ServerTest implements ModInitializer {
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
         check(go("home") == Gate.Result.NO_ITEM, "another item in hand: refused");
         p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.MAGIC_MIRROR));
+        p.setItemInHand(InteractionHand.OFF_HAND, MirrorItems.createMirror());
         check(go("home") == Gate.Result.OK, "mirror in the offhand works");
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         reset();
@@ -178,11 +178,11 @@ public class ServerTest implements ModInitializer {
 
         // 6. durability runs out: broken, then repaired
         reset();
-        giveMirror(ModItems.DURABILITY - 2);
+        giveMirror(MirrorItems.DURABILITY - 2);
         check(go("home") == Gate.Result.OK && mirror().isBroken() == false && mirror().nextDamageWillBreak(), "last durability point used: mirror is now broken");
         MirrorService.cooldowns().clear(p.getUUID());
         check(go("farm") == Gate.Result.BROKEN, "broken mirror refused");
-        check(mirror().is(ModItems.MAGIC_MIRROR), "broken mirror is not destroyed");
+        check(MirrorItems.isMirror(mirror()), "broken mirror is not destroyed");
         check(mirror().isValidRepairItem(new ItemStack(Items.ENDER_PEARL)) && !mirror().isValidRepairItem(new ItemStack(Items.DIAMOND)),
                 "anvil repair accepts the ingredient from the tag only");
         mirror().setDamageValue(0);
@@ -190,8 +190,8 @@ public class ServerTest implements ModInitializer {
 
         // 7. not enough durability for a cross-dimension trip, and it refuses before charging
         reset();
-        giveMirror(ModItems.DURABILITY - 1 - 2);
-        check(go("nether") == Gate.Result.NO_COST && mirror().getDamageValue() == ModItems.DURABILITY - 3, "cross-dimension costs extra: not enough, nothing charged");
+        giveMirror(MirrorItems.DURABILITY - 1 - 2);
+        check(go("nether") == Gate.Result.NO_COST && mirror().getDamageValue() == MirrorItems.DURABILITY - 3, "cross-dimension costs extra: not enough, nothing charged");
         cfg.allowCrossDimension = false;
         check(go("nether") == Gate.Result.DIMENSION, "cross-dimension refused when turned off");
         cfg.allowCrossDimension = true;
@@ -269,7 +269,7 @@ public class ServerTest implements ModInitializer {
         check(ids.containsAll(List.of("home", "farm", "sky", "lava", "nether")) && !ids.contains("secret"), "list has the mirror places and hides the others");
         check(open.entries().stream().filter(e -> e.placeId().equals("nether")).allMatch(e -> !e.reachable() && !e.reason().isEmpty()), "list marks the blocked dimension unreachable with a reason");
         check(open.entries().stream().filter(e -> e.placeId().equals("home")).allMatch(e -> e.reachable() && e.reason().isEmpty()), "list marks a reachable place");
-        check(open.costMode().equals("durability") && open.cost() == 1 && open.usesLeft() == ModItems.DURABILITY - 1, "list carries cost and uses left");
+        check(open.costMode().equals("durability") && open.cost() == 1 && open.usesLeft() == MirrorItems.DURABILITY - 1, "list carries cost and uses left");
         cfg.allowCrossDimension = true;
 
         // 14. packet entry point: replayed nonce and rate limit
@@ -283,7 +283,155 @@ public class ServerTest implements ModInitializer {
         for (int i = 0; i < 12; i++) MirrorService.handleRequest(p, "home", 200 + i);
         check(mirror().getDamageValue() == 5, "rate limit lets 5 requests through per window (got " + mirror().getDamageValue() + ")");
 
+        noModTests(cfg);
         saveTests(cfg);
+    }
+
+    // ---- 0.3.0: nothing registered, vanilla items, chat fallback ---------------------------------------------
+
+    private void noModTests(Config cfg) throws Exception {
+        // no registry entry of ours anywhere: that is what keeps clients without the mod able to join
+        List<String> found = new ArrayList<>();
+        for (var reg : net.minecraft.core.registries.BuiltInRegistries.REGISTRY) {
+            for (var id : reg.keySet()) if (id.getNamespace().equals("lumenmirror")) found.add(reg.key().identifier() + " " + id);
+        }
+        check(found.isEmpty(), "no lumenmirror entry in any built-in registry " + found);
+        check(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+                net.minecraft.resources.Identifier.parse("lumenmirror:magic_mirror")).isEmpty()
+                && net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+                net.minecraft.resources.Identifier.parse("lumenmirror:place_marker")).isEmpty(), "no lumenmirror items in BuiltInRegistries.ITEM");
+
+        // identification by custom_data
+        ItemStack mir = MirrorItems.createMirror();
+        check(mir.is(Items.COMPASS) && MirrorItems.isMirror(mir) && !MirrorItems.isMarker(mir), "the mirror is a vanilla compass marked by custom_data");
+        check(mir.getMaxDamage() == MirrorItems.DURABILITY && mir.getMaxStackSize() == 1 && mir.isDamageableItem(), "a compass with max_damage is damageable and unstackable");
+        check(!MirrorItems.isMirror(new ItemStack(Items.COMPASS)) && !MirrorItems.isMarker(new ItemStack(Items.ECHO_SHARD)), "plain compass / echo shard are not ours");
+        ItemStack fake = new ItemStack(Items.COMPASS);
+        fake.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(new net.minecraft.nbt.CompoundTag()));
+        check(!MirrorItems.isMirror(fake), "compass with other custom_data is not ours");
+        ItemStack mk = MirrorItems.createMarker(3);
+        check(mk.is(Items.ECHO_SHARD) && MirrorItems.isMarker(mk) && mk.getCount() == 3 && mk.getMaxStackSize() == 16 && !MirrorItems.isMirror(mk), "the marker is a vanilla echo shard marked by custom_data");
+
+        // the data pack recipe builds exactly the Java stack
+        var holder = server.getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE,
+                net.minecraft.resources.Identifier.parse("lumenmirror:magic_mirror")));
+        check(holder.isPresent(), "recipe lumenmirror:magic_mirror is loaded");
+        if (holder.isPresent() && holder.get().value() instanceof net.minecraft.world.item.crafting.ShapedRecipe sr) {
+            ItemStack e = new ItemStack(Items.ENDER_PEARL), d = new ItemStack(Items.DIAMOND), g = new ItemStack(Items.GLASS_PANE);
+            ItemStack made = sr.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, List.of(e, d, e, d, g, d, e, d, e)));
+            check(ItemStack.isSameItemSameComponents(made, MirrorItems.createMirror()), "recipe result == MirrorItems.createMirror() (" + made.getComponentsPatch() + " vs " + mir.getComponentsPatch() + ")");
+        } else check(false, "recipe is a shaped recipe");
+
+        // using the mirror (no client channel on the test player: the chat fallback runs)
+        reset();
+        giveMirror(0);
+        p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMirror());
+        var level = server.overworld();
+        check(dev.lumenmc.mirror.ItemUse.useItem(p, level, InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.SUCCESS_SERVER, "right click with the mirror is handled by the use event");
+        check(dev.lumenmc.mirror.ItemUse.useItem(p, level, InteractionHand.OFF_HAND) == net.minecraft.world.InteractionResult.PASS, "empty hand: event passes");
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COMPASS));
+        check(dev.lumenmc.mirror.ItemUse.useItem(p, level, InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.PASS, "a plain compass is left alone");
+        p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMirror());
+        BlockPos lode = new BlockPos(14, gy, 14);
+        level.setBlock(lode, Blocks.LODESTONE.defaultBlockState(), 3);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(lode), Direction.UP, lode, false);
+        check(dev.lumenmc.mirror.ItemUse.useBlock(p, level, InteractionHand.MAIN_HAND, hit) == net.minecraft.world.InteractionResult.SUCCESS_SERVER
+                && mirror().get(net.minecraft.core.component.DataComponents.LODESTONE_TRACKER) == null, "mirror on a lodestone: no vanilla compass link");
+        BlockPos stone = new BlockPos(15, gy, 15);
+        level.setBlock(stone, Blocks.STONE.defaultBlockState(), 3);
+        var hit2 = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(stone), Direction.UP, stone, false);
+        check(dev.lumenmc.mirror.ItemUse.useBlock(p, level, InteractionHand.MAIN_HAND, hit2) == net.minecraft.world.InteractionResult.PASS, "mirror on another block: passes");
+        level.setBlock(lode, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(stone, Blocks.AIR.defaultBlockState(), 3);
+
+        // the chat list: clickable for reachable places, hidden places absent, blocked ones not clickable
+        reset();
+        giveMirror(0);
+        cfg.allowCrossDimension = false;
+        List<net.minecraft.network.chat.Component> lines = dev.lumenmc.mirror.MirrorService.chatList(p);
+        List<String> cmds = new ArrayList<>();
+        StringBuilder all = new StringBuilder();
+        for (var line : lines) {
+            all.append(line.getString()).append('\n');
+            for (var part : line.toFlatList(line.getStyle())) {
+                if (part.getStyle().getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand rc) cmds.add(rc.command());
+            }
+        }
+        check(cmds.containsAll(List.of("/lumenmirror go home", "/lumenmirror go farm")), "chat list has clickable run_command lines " + cmds);
+        check(!all.toString().contains("Secret") && !cmds.contains("/lumenmirror go secret"), "chat list hides places not marked for the mirror");
+        check(!cmds.contains("/lumenmirror go nether") && all.toString().contains("Nether"), "blocked place is listed but not clickable");
+        cfg.allowCrossDimension = true;
+
+        // the internal command goes through the same rules
+        reset();
+        giveMirror(0);
+        cfg.cooldownSeconds = 30;
+        check(dev.lumenmc.mirror.MirrorService.handleCommand(p, "home") == Gate.Result.OK && mirror().getDamageValue() == 1, "command: trip works and costs durability");
+        check(dev.lumenmc.mirror.MirrorService.handleCommand(p, "farm") == Gate.Result.COOLDOWN && mirror().getDamageValue() == 1, "command: cooldown applies");
+        cfg.cooldownSeconds = 0;
+        reset();
+        check(dev.lumenmc.mirror.MirrorService.handleCommand(p, "secret") == Gate.Result.NO_PLACE, "command: hidden place refused");
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COMPASS));
+        check(dev.lumenmc.mirror.MirrorService.handleCommand(p, "home") == Gate.Result.NO_ITEM, "command: only works holding the mirror (plain compass refused)");
+        giveMirror(MirrorItems.DURABILITY);
+        check(dev.lumenmc.mirror.MirrorService.handleCommand(p, "home") == Gate.Result.BROKEN, "command: broken mirror refused");
+
+        // dispatcher: /lumenmirror go parses for everybody, give is operator only
+        var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
+        server.getPlayerList().deop(nameAndId);
+        reset();
+        giveMirror(0);
+        server.getCommands().getDispatcher().execute("lumenmirror go home", p.createCommandSourceStack());
+        check(Math.abs(p.getX() - 40.5) < 0.01, "/lumenmirror go home through the dispatcher teleports");
+        boolean refused = false;
+        try {
+            server.getCommands().getDispatcher().execute("lumenmirror give mirror", p.createCommandSourceStack());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            refused = true;
+        }
+        check(refused, "/lumenmirror give is refused to a non-operator");
+        server.getPlayerList().op(nameAndId);
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        server.getCommands().getDispatcher().execute("lumenmirror give mirror", p.createCommandSourceStack());
+        server.getCommands().getDispatcher().execute("lumenmirror give marker", p.createCommandSourceStack());
+        int mirrors = 0, markers = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (MirrorItems.isMirror(st)) mirrors++;
+            if (MirrorItems.isMarker(st)) markers += st.getCount();
+        }
+        check(mirrors == 1 && markers == 1, "operator /lumenmirror give mirror|marker works");
+        p.getInventory().clearContent();
+
+        // marker: ignores plain echo shards, does not take over containers
+        MarkerService.useStore(new MarkerStore(Files.createTempDirectory("lumenmirror-markers0").resolve("m.json")));
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ECHO_SHARD));
+        check(dev.lumenmc.mirror.ItemUse.useBlock(p, level, InteractionHand.MAIN_HAND, hit2) == net.minecraft.world.InteractionResult.PASS, "plain echo shard: passes");
+        p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMarker(1));
+        BlockPos chest = new BlockPos(16, gy, 16);
+        level.setBlock(chest, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+        var hit3 = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(chest), Direction.UP, chest, false);
+        check(dev.lumenmc.mirror.ItemUse.useBlock(p, level, InteractionHand.MAIN_HAND, hit3) == net.minecraft.world.InteractionResult.PASS, "marker on a crafting table: the table still opens");
+        level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3);
+        server.getPlayerList().deop(nameAndId);
+        p.getInventory().clearContent();
+
+        // anvil: broken mirror + ender pearls repairs, other materials do not
+        giveMirror(MirrorItems.DURABILITY);
+        var anvil = new net.minecraft.world.inventory.AnvilMenu(77, p.getInventory());
+        anvil.getSlot(0).set(mirror().copy());
+        anvil.getSlot(1).set(new ItemStack(Items.ENDER_PEARL, 4));
+        anvil.slotsChanged(null);
+        ItemStack res = anvil.getSlot(2).getItem();
+        check(MirrorItems.isMirror(res) && res.getDamageValue() == 0, "anvil: broken mirror + 4 ender pearls -> repaired (damage " + res.getDamageValue() + ")");
+        anvil.getSlot(1).set(new ItemStack(Items.DIAMOND, 4));
+        anvil.slotsChanged(null);
+        check(anvil.getSlot(2).getItem().isEmpty(), "anvil: diamonds do not repair the mirror");
+        anvil.getSlot(1).set(new ItemStack(Items.COMPASS));
+        anvil.slotsChanged(null);
+        System.out.println("[ServerTest] INFO anvil mirror + plain compass -> " + anvil.getSlot(2).getItem() + " damage " + anvil.getSlot(2).getItem().getDamageValue());
+        p.getInventory().clearContent();
+        reset();
     }
 
     // ---- fase 2: guardar lugares y marcadores ---------------------------------------------------------------
@@ -314,7 +462,7 @@ public class ServerTest implements ModInitializer {
         int n = 0;
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             ItemStack st = p.getInventory().getItem(i);
-            if (st.is(ModItems.PLACE_MARKER)) n += st.getCount();
+            if (MirrorItems.isMarker(st)) n += st.getCount();
         }
         return n;
     }
@@ -393,7 +541,7 @@ public class ServerTest implements ModInitializer {
         BlockPos ground = new BlockPos(5, gy - 1, 5);
         BlockPos spot = ground.above();
         level.setBlock(spot, Blocks.AIR.defaultBlockState(), 3);
-        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.PLACE_MARKER, 2));
+        p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMarker(2));
         server.getPlayerList().deop(nameAndId);
         check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "non-operator cannot start a marker");
         server.getPlayerList().op(nameAndId);

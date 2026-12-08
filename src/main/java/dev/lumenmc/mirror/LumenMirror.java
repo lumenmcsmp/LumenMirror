@@ -33,7 +33,8 @@ public final class LumenMirror implements ModInitializer {
     public void onInitialize() {
         Config.load();
         PlaceProviders.init();
-        ModItems.init();
+        ItemUse.register();
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> MirrorCommand.register(dispatcher));
         SaveBackends.init();
         PayloadTypeRegistry.clientboundPlay().register(OpenMirrorPayload.TYPE, OpenMirrorPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TeleportResultPayload.TYPE, TeleportResultPayload.CODEC);

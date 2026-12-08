@@ -7,7 +7,11 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -79,8 +83,8 @@ public final class MirrorService {
 
     /** The mirror in the player's main hand, else the offhand, else empty. */
     public static ItemStack heldMirror(ServerPlayer p) {
-        if (p.getMainHandItem().is(ModItems.MAGIC_MIRROR)) return p.getMainHandItem();
-        if (p.getOffhandItem().is(ModItems.MAGIC_MIRROR)) return p.getOffhandItem();
+        if (MirrorItems.isMirror(p.getMainHandItem())) return p.getMainHandItem();
+        if (MirrorItems.isMirror(p.getOffhandItem())) return p.getOffhandItem();
         return ItemStack.EMPTY;
     }
 
@@ -124,13 +128,14 @@ public final class MirrorService {
             tell(player, Lang.tr(lang, Gate.Result.DISABLED.langKey()));
             return;
         }
-        if (!ServerPlayNetworking.canSend(player, OpenMirrorPayload.TYPE)) {
-            tell(player, Lang.tr(lang, "lumenmirror.no_client"));
-            return;
-        }
         ItemStack mirror = heldMirror(player);
         if (cfg.mode() == Config.CostMode.DURABILITY && usesLeft(mirror) == 0) {
             tell(player, Lang.tr(lang, Gate.Result.BROKEN.langKey()));
+            return;
+        }
+        if (!ServerPlayNetworking.canSend(player, OpenMirrorPayload.TYPE)) {
+            // no mod on this client: a clickable list in chat instead of the screen
+            for (Component line : chatList(player)) player.sendSystemMessage(line);
             return;
         }
         if (ServerPlayNetworking.canSend(player, dev.lumenmc.mirror.net.CanEditPayload.TYPE)) {
@@ -185,6 +190,65 @@ public final class MirrorService {
         if (ServerPlayNetworking.canSend(player, TeleportResultPayload.TYPE)) {
             ServerPlayNetworking.send(player, new TeleportResultPayload(nonce, r == Gate.Result.OK, msg, left));
         }
+    }
+
+
+    // ---- chat fallback (clients without the mod) -------------------------------------------------------------
+
+    /** Most places printed in chat for a client without the mod. */
+    public static final int CHAT_MAX = 40;
+
+    /**
+     * The mirror list as chat lines: one numbered, clickable line per reachable place (it runs {@code /lumenmirror go <id>}), grey
+     * lines with the reason for the others. Same data as the screen ({@link #buildOpen}); the server re-checks everything on click.
+     */
+    public static List<Component> chatList(ServerPlayer player) {
+        String lang = lang(player);
+        OpenMirrorPayload open = buildOpen(player);
+        List<Component> out = new ArrayList<>();
+        out.add(Component.literal(Lang.tr(lang, "lumenmirror.chat.header")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        if (open.entries().isEmpty()) out.add(Component.literal(Lang.tr(lang, "lumenmirror.screen.no_places")).withStyle(ChatFormatting.GRAY));
+        int n = 0;
+        for (MirrorEntry e : open.entries()) {
+            if (++n > CHAT_MAX) {
+                out.add(Component.literal(Lang.tr(lang, "lumenmirror.chat.more", open.entries().size() - CHAT_MAX)).withStyle(ChatFormatting.GRAY));
+                break;
+            }
+            String cat = Lang.tr(lang, "lumenmirror.category." + e.category());
+            MutableComponent line = Component.literal(n + ". ").withStyle(ChatFormatting.GRAY);
+            if (e.reachable()) {
+                Component hover = Component.literal(Lang.tr(lang, "lumenmirror.chat.click"));
+                line.append(Component.literal(e.name()).withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/lumenmirror go " + e.placeId()))
+                        .withHoverEvent(new HoverEvent.ShowText(hover))));
+                line.append(Component.literal(" (" + cat + ")").withStyle(ChatFormatting.DARK_GRAY));
+            } else {
+                line.append(Component.literal(e.name() + " (" + cat + "): " + e.reason()).withStyle(ChatFormatting.DARK_GRAY));
+            }
+            out.add(line);
+        }
+        StringBuilder info = new StringBuilder(Lang.tr(lang, "lumenmirror.screen.cost", costText(lang, Config.INSTANCE, open.cost())));
+        if (open.crossExtra() > 0) info.append(" (").append(Lang.tr(lang, "lumenmirror.screen.cost_cross", costText(lang, Config.INSTANCE, open.crossExtra()))).append(")");
+        if (open.cooldownLeft() > 0) info.append(" - ").append(Lang.tr(lang, "lumenmirror.screen.cooldown_left", open.cooldownLeft()));
+        out.add(Component.literal(info.toString()).withStyle(ChatFormatting.GRAY));
+        return out;
+    }
+
+    /** {@code /lumenmirror go <id>}: same path as the packet (rate limit, every rule, cost), the answer goes to chat. */
+    public static Gate.Result handleCommand(ServerPlayer player, String placeId) {
+        long tick = now(player.level().getServer());
+        if (!LIMITER.allow(player.getUUID(), tick)) {
+            player.sendSystemMessage(Component.literal(Lang.tr(lang(player), "lumenmirror.denied.rate_limit")).withStyle(ChatFormatting.RED));
+            return Gate.Result.RATE_LIMIT;
+        }
+        Gate.Result r = teleport(player, placeId);
+        String lang = lang(player);
+        if (r == Gate.Result.OK) {
+            player.sendSystemMessage(Component.literal(Lang.tr(lang, "lumenmirror.ok", placeName(placeId))).withStyle(ChatFormatting.GREEN));
+        } else {
+            player.sendSystemMessage(Component.literal(denial(player, r, placeId)).withStyle(ChatFormatting.RED));
+        }
+        return r;
     }
 
     private static String placeName(String id) {

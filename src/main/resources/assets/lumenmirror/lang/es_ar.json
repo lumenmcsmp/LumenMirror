@@ -22,7 +22,7 @@
   "lumenmirror.dimension.the_end": "End",
   "lumenmirror.no_lumenui": "LumenMirror necesita el mod LumenUI en el cliente para mostrar su lista",
   "lumenmirror.no_server": "Este servidor no tiene LumenMirror",
-  "lumenmirror.no_client": "Tu cliente necesita LumenMirror para usar el espejo",
+  "lumenmirror.no_client": "Esto necesita el mod LumenMirror en tu cliente",
   "lumenmirror.ok": "El espejo te lleva a %1$s",
   "lumenmirror.cost.durability": "%1$s de durabilidad",
   "lumenmirror.cost.xp": "%1$s niveles de XP",
@@ -73,5 +73,8 @@
   "lumenmirror.marker.need_item": "Tenés que tener el Marcador de lugar en la mano",
   "lumenmirror.marker.placed": "Marcador \"%1$s\" colocado y guardado",
   "lumenmirror.marker.protected": "Es un marcador de lugar: solo los operadores pueden sacarlo",
-  "lumenmirror.marker.removed": "Marcador \"%1$s\" quitado. El lugar sigue en el panel: borralo ahí si no lo querés"
+  "lumenmirror.marker.removed": "Marcador \"%1$s\" quitado. El lugar sigue en el panel: borralo ahí si no lo querés",
+  "lumenmirror.chat.header": "Espejo Mágico: hacé clic en un lugar para viajar",
+  "lumenmirror.chat.click": "Clic para viajar acá",
+  "lumenmirror.chat.more": "...y %1$s más (usá el mod para verlos todos)"
 }

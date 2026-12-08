@@ -3,7 +3,7 @@ package dev.lumenmc.mirror.save;
 import dev.lumenmc.mirror.Config;
 import dev.lumenmc.mirror.Lang;
 import dev.lumenmc.mirror.LumenMirror;
-import dev.lumenmc.mirror.ModItems;
+import dev.lumenmc.mirror.MirrorItems;
 import dev.lumenmc.mirror.net.OpenMarkerPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -108,8 +108,8 @@ public final class MarkerService {
     }
 
     private static InteractionHand handWithMarker(ServerPlayer p) {
-        if (p.getMainHandItem().is(ModItems.PLACE_MARKER)) return InteractionHand.MAIN_HAND;
-        if (p.getOffhandItem().is(ModItems.PLACE_MARKER)) return InteractionHand.OFF_HAND;
+        if (MirrorItems.isMarker(p.getMainHandItem())) return InteractionHand.MAIN_HAND;
+        if (MirrorItems.isMarker(p.getOffhandItem())) return InteractionHand.OFF_HAND;
         return null;
     }
 
@@ -162,7 +162,7 @@ public final class MarkerService {
     }
 
     private static void giveBack(ServerPlayer p) {
-        ItemStack stack = new ItemStack(ModItems.PLACE_MARKER);
+        ItemStack stack = MirrorItems.createMarker(1);
         p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
     }
 
