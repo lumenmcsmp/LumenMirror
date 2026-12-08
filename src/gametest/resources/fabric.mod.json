@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lumenmirror-gametest",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.lumenmc.mirror.gametest.ServerTest"]
+  },
+  "depends": {"lumenmirror": "*"}
+}

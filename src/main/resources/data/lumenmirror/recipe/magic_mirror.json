@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "D": "minecraft:diamond",
+    "G": "minecraft:glass_pane"
+  },
+  "pattern": [
+    "EDE",
+    "DGD",
+    "EDE"
+  ],
+  "result": {
+    "id": "lumenmirror:magic_mirror"
+  }
+}

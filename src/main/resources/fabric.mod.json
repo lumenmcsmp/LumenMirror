@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "lumenmirror",
+  "version": "${version}",
+  "name": "LumenMirror",
+  "description": "A magic mirror that teleports you to the places your server saved, with a durability or XP cost, a cooldown and safe landings. The server decides every trip.\n\nReport issues to: https://github.com/lumenmcsmp/LumenMirror/issues",
+  "authors": [
+    "LumenMC"
+  ],
+  "contact": {
+    "homepage": "https://github.com/lumenmcsmp/LumenMirror",
+    "sources": "https://github.com/lumenmcsmp/LumenMirror",
+    "issues": "https://github.com/lumenmcsmp/LumenMirror/issues"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.lumenmc.mirror.LumenMirror"
+    ],
+    "client": [
+      "dev.lumenmc.mirror.client.LumenMirrorClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.3-",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "recommends": {
+    "lumenui": ">=0.3.0"
+  },
+  "icon": "assets/lumenmirror/icon.png"
+}
