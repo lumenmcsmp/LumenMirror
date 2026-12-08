@@ -3,7 +3,7 @@
 	"minVersion": "0.8",
 	"package": "dev.lumenmc.mirror.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": ["AnvilMenuMixin"],
+	"mixins": ["AnvilMenuMixin", "ItemCostMixin", "RecipeManagerMixin"],
 	"injectors": {
 		"defaultRequire": 1
 	}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+- Fixed: the Magic Mirror and the Place Marker were consumed as vanilla compass / echo shard (map, recovery compass, grid repair of two mirrors), by hand or in a crafter. No recipe matches while one of them is in the grid (server mixin `RecipeManagerMixin`). The mirror's own recipe and the anvil repair are unchanged.
+- Fixed: a cartographer could take the mirror as the compass of a trade. Trade costs that do not ask for components no longer accept the mirror or the marker (`ItemCostMixin`).
+- Tests: crafting table, 2x2 grid, crafter block and trade regressions in the headless server test.
+
 ## 0.3.1
 Bug pass.
 - Anvil: a plain compass no longer repairs a Magic Mirror (about 7 points for the price of a compass). A small server mixin (`AnvilMenuMixin`) leaves the anvil without a result when a mirror is on the left and the right item is neither a repair material (tag `lumenmirror:repair_materials`) nor another mirror. The mod stays optional on clients; the mixin only runs logic on the server's anvil menus.

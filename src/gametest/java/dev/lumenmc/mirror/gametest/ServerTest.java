@@ -284,6 +284,7 @@ public class ServerTest implements ModInitializer {
         check(mirror().getDamageValue() == 5, "rate limit lets 5 requests through per window (got " + mirror().getDamageValue() + ")");
 
         noModTests(cfg);
+        ingredientTests();
         saveTests(cfg);
     }
 
@@ -446,6 +447,77 @@ public class ServerTest implements ModInitializer {
         check(rm.isEmpty() || !MirrorItems.isMirror(rm.get().value().assemble(input)), "crafting: mirror + plain compass gives no mirror");
         p.getInventory().clearContent();
         reset();
+    }
+
+    // ---- 0.3.2: our items are never a vanilla ingredient ----------------------------------------------------
+
+    /** Puts the grid into a real menu (result slot 0, grid from slot 1) and returns what the result slot offers. */
+    private static ItemStack craft(net.minecraft.world.inventory.AbstractContainerMenu menu, ItemStack... grid) {
+        for (int i = 0; i < grid.length; i++) menu.getSlot(1 + i).set(grid[i].copy());
+        ItemStack out = menu.getSlot(0).getItem().copy();
+        for (int i = 0; i < grid.length; i++) menu.getSlot(1 + i).set(ItemStack.EMPTY);
+        return out;
+    }
+
+    /** Fills a real crafter block, fires it, and tells whether the grid is still intact. */
+    private boolean crafterKeeps(ItemStack... grid) {
+        var level = server.overworld();
+        BlockPos pos = new BlockPos(20, gy + 3, 24);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(pos, Blocks.CRAFTER.defaultBlockState(), 3);
+        var be = (net.minecraft.world.level.block.entity.CrafterBlockEntity) level.getBlockEntity(pos);
+        for (int i = 0; i < grid.length; i++) be.setItem(i, grid[i].copy());
+        level.getBlockState(pos).tick(level, pos, level.getRandom());
+        boolean intact = true;
+        for (int i = 0; i < grid.length; i++) intact &= ItemStack.matches(be.getItem(i), grid[i]);
+        be.clearContent();
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        return intact;
+    }
+
+    private static ItemStack[] ring(ItemStack outer, ItemStack center) {
+        return new ItemStack[]{outer, outer, outer, outer, center, outer, outer, outer, outer};
+    }
+
+    private void ingredientTests() {
+        var level = server.overworld();
+        BlockPos pos = new BlockPos(20, gy, 20);
+        level.setBlock(pos, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+        var table = new net.minecraft.world.inventory.CraftingMenu(78, p.getInventory(),
+                net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos));
+        ItemStack paper = new ItemStack(Items.PAPER), shard = new ItemStack(Items.ECHO_SHARD), compass = new ItemStack(Items.COMPASS);
+        ItemStack mir = MirrorItems.createMirror(), mark = MirrorItems.createMarker(1);
+        ItemStack worn = MirrorItems.createMirror();
+        worn.setDamageValue(40);
+
+        // controls: the same recipes with plain items work, so the refusals below mean something
+        check(craft(table, ring(paper, compass)).is(Items.MAP), "table: plain compass still makes a map");
+        check(craft(table, ring(shard, compass)).is(Items.RECOVERY_COMPASS), "table: plain items still make a recovery compass");
+        check(!crafterKeeps(ring(paper, compass)), "crafter: plain compass is still crafted into a map");
+
+        check(craft(table, ring(paper, mir)).isEmpty(), "table: the mirror is not a map ingredient");
+        check(craft(table, ring(shard, mir)).isEmpty(), "table: the mirror is not a recovery compass ingredient");
+        check(craft(table, ring(mark, compass)).isEmpty(), "table: the marker is not a recovery compass ingredient");
+        check(craft(table, worn, worn).isEmpty(), "table: two mirrors are not grid-repaired (the anvil does that)");
+        check(craft(p.inventoryMenu, worn, worn).isEmpty(), "2x2: two mirrors are not grid-repaired");
+        check(crafterKeeps(ring(paper, mir)), "crafter: the mirror is not consumed");
+        check(crafterKeeps(ring(mark, compass)), "crafter: the marker is not consumed");
+        check(crafterKeeps(worn, worn), "crafter: two mirrors are not consumed");
+
+        // the recipe that creates the mirror uses plain items and keeps working
+        ItemStack e = new ItemStack(Items.ENDER_PEARL), d = new ItemStack(Items.DIAMOND), g = new ItemStack(Items.GLASS_PANE);
+        check(MirrorItems.isMirror(craft(table, e, d, e, d, g, d, e, d, e)), "table: the Magic Mirror recipe still works");
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+
+        // villagers: the cartographer takes a compass, never the mirror
+        ItemStack emerald = new ItemStack(Items.EMERALD);
+        var sell = new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.COMPASS), emerald, 12, 1, 0.05f);
+        var map = new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD),
+                Optional.of(new net.minecraft.world.item.trading.ItemCost(Items.COMPASS)), new ItemStack(Items.MAP), 12, 1, 0.05f);
+        var shards = new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.ECHO_SHARD), emerald, 12, 1, 0.05f);
+        check(sell.satisfiedBy(compass, ItemStack.EMPTY) && map.satisfiedBy(emerald, compass), "trade: plain compass still pays");
+        check(!sell.take(mir.copy(), ItemStack.EMPTY) && !map.take(emerald.copy(), mir.copy()), "trade: the mirror does not pay");
+        check(!shards.take(mark.copy(), ItemStack.EMPTY), "trade: the marker does not pay");
     }
 
     // ---- fase 2: guardar lugares y marcadores ---------------------------------------------------------------
