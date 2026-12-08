@@ -80,6 +80,15 @@ class GateTest {
     }
 
     @Test
+    void clockGoingBackwardsNeverLocksLongerThanOneCooldown() {
+        Config c = new Config();
+        c.cooldownSeconds = 30;
+        // lastTick far ahead of now (restored backup / copied cooldowns.json): at most the configured 30 s, not hours
+        assertEquals(30, Gate.secondsLeft(c, 1_000, 10_000_000));
+        assertEquals(Gate.Result.COOLDOWN, Gate.check(c, with(ok(), b -> { b.now = 1_000; b.last = 10_000_000; return b; })));
+    }
+
+    @Test
     void ruleOrderPutsItemBeforePlaceAndCostLast() {
         Config c = new Config();
         Gate.Input all = with(ok(), b -> { b.hasMirror = false; b.placeKnown = false; b.canPay = false; return b; });

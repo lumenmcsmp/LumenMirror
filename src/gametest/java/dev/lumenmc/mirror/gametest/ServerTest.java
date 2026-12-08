@@ -429,7 +429,21 @@ public class ServerTest implements ModInitializer {
         check(anvil.getSlot(2).getItem().isEmpty(), "anvil: diamonds do not repair the mirror");
         anvil.getSlot(1).set(new ItemStack(Items.COMPASS));
         anvil.slotsChanged(null);
-        System.out.println("[ServerTest] INFO anvil mirror + plain compass -> " + anvil.getSlot(2).getItem() + " damage " + anvil.getSlot(2).getItem().getDamageValue());
+        check(anvil.getSlot(2).getItem().isEmpty(), "anvil: a plain compass does not repair the mirror (got " + anvil.getSlot(2).getItem() + ")");
+        anvil.getSlot(1).set(mirror().copy());
+        anvil.slotsChanged(null);
+        check(MirrorItems.isMirror(anvil.getSlot(2).getItem()), "anvil: two mirrors still combine and keep being a mirror");
+        anvil.getSlot(1).set(ItemStack.EMPTY);
+        anvil.slotsChanged(null);
+        // a plain compass in the anvil is not affected by the rule
+        anvil.getSlot(0).set(new ItemStack(Items.COMPASS));
+        anvil.slotsChanged(null);
+        check(anvil.getSlot(2).getItem().isEmpty(), "anvil: plain compass alone gives nothing (rule only touches mirrors)");
+        // crafting grid: two damaged mirrors cannot make a free mirror out of nothing, a mirror + plain compass never matches
+        var items = new ItemStack[]{mirror().copy(), new ItemStack(Items.COMPASS)};
+        var input = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, java.util.List.of(items[0], items[1]));
+        var rm = server.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, server.overworld());
+        check(rm.isEmpty() || !MirrorItems.isMirror(rm.get().value().assemble(input)), "crafting: mirror + plain compass gives no mirror");
         p.getInventory().clearContent();
         reset();
     }
@@ -602,6 +616,14 @@ public class ServerTest implements ModInitializer {
         level.setBlock(spot, Blocks.AIR.defaultBlockState(), 3);
         MarkerService.cleanup(server);
         check(MarkerService.store().get("minecraft:overworld", 5, gy, 5) == null, "cleanup forgets a marker whose block is gone");
+        MarkerService.store().put(new MarkerStore.Marker("Not A Dimension!", 0, 0, 0, "bad", "base", "u", "n"));
+        try {
+            MarkerService.cleanup(server);
+            check(true, "cleanup survives a marker with an invalid dimension id");
+        } catch (RuntimeException e) {
+            check(false, "cleanup threw on an invalid dimension id: " + e);
+        }
+        MarkerService.store().remove("Not A Dimension!", 0, 0, 0);
         SaveBackends.use(null);
     }
 }

@@ -125,4 +125,43 @@ class SaveTest {
         Files.writeString(f, "{not json");
         assertEquals(0, new MarkerStore(f).size());
     }
+
+    @Test
+    void unreadableMarkersFileIsKeptAside(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path f = dir.resolve("markers.json");
+        Files.writeString(f, "[{\"x\": \"not a number\"}");
+        MarkerStore s = new MarkerStore(f);
+        assertEquals(0, s.size());
+        s.put(new MarkerStore.Marker("minecraft:overworld", 1, 2, 3, "A", "base", "u", "Lei"));
+        try (var l = Files.list(dir)) {
+            assertEquals(1, l.filter(p -> p.getFileName().toString().startsWith("markers.json.corrupt-")).count());
+        }
+    }
+
+    @Test
+    void aBackendThatNeverAnswersTimesOut() throws Exception {
+        var never = new java.util.concurrent.CompletableFuture<SaveResult>();
+        var guarded = SaveService.guard(never, 50);
+        var ex = assertThrows(java.util.concurrent.ExecutionException.class, () -> guarded.get(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertInstanceOf(java.util.concurrent.TimeoutException.class, ex.getCause());
+    }
+
+    @Test
+    void aLinkageErrorFromTheOtherModMeansUnavailable() {
+        SavePlaceBackend old = SaveBackends.current();
+        SaveBackends.use(new SavePlaceBackend() {
+            public boolean available() {
+                throw new NoClassDefFoundError("net/slaycraft/server/api/SlayCraftPlacesApi");
+            }
+
+            public java.util.concurrent.CompletableFuture<SaveResult> create(SaveRequest r) {
+                throw new NoSuchMethodError("createPlace");
+            }
+        });
+        try {
+            assertFalse(SaveBackends.available());
+        } finally {
+            SaveBackends.use(old);
+        }
+    }
 }

@@ -46,7 +46,10 @@ public final class Gate {
     /** Whole seconds still to wait (0 when ready). */
     public static int secondsLeft(Config cfg, long nowTick, long lastTick) {
         if (cfg.cooldownSeconds <= 0 || lastTick < 0) return 0;
-        long left = lastTick + cfg.cooldownSeconds * 20L - nowTick;
+        long max = cfg.cooldownSeconds * 20L;
+        // never more than one full cooldown: if the clock went backwards (a restored backup, a copied cooldowns.json) lastTick can be
+        // ahead of now and would lock the player for as long as the difference
+        long left = Math.min(lastTick + max - nowTick, max);
         return left <= 0 ? 0 : (int) ((left + 19) / 20);
     }
 }

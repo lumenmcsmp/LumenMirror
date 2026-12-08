@@ -192,7 +192,10 @@ public final class MarkerService {
     public static void cleanup(MinecraftServer server) {
         if (store == null) return;
         for (MarkerStore.Marker m : store.all()) {
-            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(m.dimension())));
+            // a hand-edited markers.json can hold an invalid dimension id: skip it, never throw inside the server tick
+            Identifier dim = Identifier.tryParse(m.dimension());
+            if (dim == null) continue;
+            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
             if (level == null) continue;
             BlockPos pos = new BlockPos(m.x(), m.y(), m.z());
             if (level.hasChunkAt(pos) && !level.getBlockState(pos).is(BLOCK)) {

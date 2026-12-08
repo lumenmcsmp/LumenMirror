@@ -6,6 +6,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /** Holds the active {@link SavePlaceBackend}. The SlayCraft adapter is installed only if that mod is loaded. */
 public final class SaveBackends {
     private static volatile SavePlaceBackend backend;
+    private static volatile boolean warned;
 
     private SaveBackends() {}
 
@@ -31,6 +32,16 @@ public final class SaveBackends {
 
     public static boolean available() {
         SavePlaceBackend b = backend;
-        return b != null && b.available();
+        if (b == null) return false;
+        try {
+            return b.available();
+        } catch (LinkageError e) {
+            // the other mod is loaded but its API is not the one we compiled against (an older version): act as if it was absent
+            if (!warned) {
+                warned = true;
+                LumenMirror.LOGGER.warn("The SlayCraft places API is not usable ({}); saving places is off", e.toString());
+            }
+            return false;
+        }
     }
 }

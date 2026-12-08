@@ -75,7 +75,9 @@ public final class MarkerStore {
                 if (m != null && m.dimension() != null && m.name() != null) markers.put(m.key(), m);
             }
         } catch (Exception e) {
-            LumenMirror.LOGGER.error("Could not read {}", file, e);
+            LumenMirror.LOGGER.error("Could not read {}, it is kept as a .corrupt copy and the marker list starts empty", file, e);
+            markers.clear();
+            dev.lumenmc.mirror.Cooldowns.quarantine(file);
         }
     }
 

@@ -28,7 +28,7 @@ public record Place(String id, String name, String category, String dimension, d
 
     /** A copy with a trimmed, length-limited name and a known category, or null when the id or dimension is unusable. */
     public Place sanitized() {
-        if (!validId(id) || dimension == null || dimension.isBlank()) return null;
+        if (!validId(id) || dimension == null || dimension.isBlank() || dimension.trim().length() > 64) return null;
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return null;
         String n = name == null || name.isBlank() ? id : name.trim();
         if (n.length() > 48) n = n.substring(0, 48);

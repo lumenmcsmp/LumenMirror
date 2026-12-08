@@ -64,7 +64,7 @@ public final class SaveService {
         String lang = lang(p);
         if (!isAdmin(p)) return done(Outcome.fail(Lang.tr(lang, SaveResult.NOT_ADMIN.langKey(), "")));
         SavePlaceBackend backend = SaveBackends.current();
-        if (backend == null || !backend.available()) return done(Outcome.fail(Lang.tr(lang, SaveResult.UNAVAILABLE.langKey(), "")));
+        if (backend == null || !SaveBackends.available()) return done(Outcome.fail(Lang.tr(lang, SaveResult.UNAVAILABLE.langKey(), "")));
         SaveValidator.Checked c = SaveValidator.check(name, category, note);
         if (!c.ok()) return done(Outcome.fail(Lang.tr(lang, c.error())));
         if (!SaveValidator.dimensionAllowed(dim)) return done(Outcome.fail(Lang.tr(lang, "lumenmirror.save.bad_dimension")));
@@ -82,10 +82,12 @@ public final class SaveService {
         CompletableFuture<SaveResult> call;
         try {
             call = backend.create(req);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             LumenMirror.LOGGER.warn("Saving a place threw: {}", e.toString());
             call = CompletableFuture.completedFuture(SaveResult.UNAVAILABLE);
         }
+        if (call == null) call = CompletableFuture.completedFuture(SaveResult.UNAVAILABLE);
+        call = guard(call, timeoutMillis);
         call.whenComplete((r, err) -> onServer.execute(() -> {
             synchronized (IN_FLIGHT) {
                 IN_FLIGHT.remove(id);
@@ -95,6 +97,14 @@ public final class SaveService {
             out.complete(new Outcome(res.success(), message(lang, res, c.name()), res));
         }));
         return out;
+    }
+
+    /** How long a backend may take before the save counts as failed (a future that never completes would lock the player as "busy"). */
+    public static volatile long timeoutMillis = 30_000;
+
+    /** The same future, but failing with a TimeoutException when it does not complete in time. */
+    static <T> CompletableFuture<T> guard(CompletableFuture<T> f, long millis) {
+        return f.orTimeout(millis, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /** The translated message for a backend result. */

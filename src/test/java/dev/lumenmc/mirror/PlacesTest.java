@@ -46,6 +46,13 @@ class PlacesTest {
     }
 
     @Test
+    void dimensionTooLongForThePacketIsRejected() {
+        // writeUtf(dimension, 64) would throw while sending the list and kick whoever opens the mirror
+        assertNull(new Place("a", "A", "base", "minecraft:" + "x".repeat(60), 0, 0, 0, true).sanitized());
+        assertNotNull(new Place("a", "A", "base", "minecraft:overworld", 0, 0, 0, true).sanitized());
+    }
+
+    @Test
     void idValidation() {
         assertTrue(Place.validId("farm_1.north:x-2"));
         assertFalse(Place.validId(""));

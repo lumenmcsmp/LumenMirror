@@ -35,6 +35,21 @@ class CooldownsTest {
     }
 
     @Test
+    void unreadableFileIsKeptAsideNotOverwritten() throws Exception {
+        Path f = dir.resolve("c.json");
+        Files.writeString(f, "garbage{{");
+        Cooldowns c = new Cooldowns(f);
+        UUID who = UUID.randomUUID();
+        c.set(who, 5);
+        try (var s = Files.list(dir)) {
+            var corrupt = s.filter(p -> p.getFileName().toString().startsWith("c.json.corrupt-")).toList();
+            assertEquals(1, corrupt.size());
+            assertEquals("garbage{{", Files.readString(corrupt.get(0)));
+        }
+        assertEquals(5, new Cooldowns(f).last(who));
+    }
+
+    @Test
     void rateLimiterAllowsMaxPerWindow() {
         RateLimiter r = new RateLimiter(3, 100);
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();

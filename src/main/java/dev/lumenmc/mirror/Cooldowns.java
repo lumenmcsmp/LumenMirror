@@ -50,7 +50,18 @@ public final class Cooldowns {
                 }
             });
         } catch (Exception e) {
-            LumenMirror.LOGGER.error("Could not read {}", file, e);
+            LumenMirror.LOGGER.error("Could not read {}, it is kept as a .corrupt copy and cooldowns start empty", file, e);
+            last.clear();
+            quarantine(file);
+        }
+    }
+
+    /** Moves an unreadable file aside, so the next save does not overwrite it. */
+    public static void quarantine(Path file) {
+        try {
+            Files.move(file, file.resolveSibling(file.getFileName() + ".corrupt-" + System.currentTimeMillis()));
+        } catch (IOException | RuntimeException e) {
+            LumenMirror.LOGGER.error("Could not set {} aside", file, e);
         }
     }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+Bug pass.
+- Anvil: a plain compass no longer repairs a Magic Mirror (about 7 points for the price of a compass). A small server mixin (`AnvilMenuMixin`) leaves the anvil without a result when a mirror is on the left and the right item is neither a repair material (tag `lumenmirror:repair_materials`) nor another mirror. The mod stays optional on clients; the mixin only runs logic on the server's anvil menus.
+- Fixed a server crash: a `markers.json` with an invalid dimension id (hand edit) threw inside the 10-second marker cleanup, in the server tick. Bad entries are now skipped.
+- `cooldowns.json` and `markers.json` that cannot be read are kept aside as `*.corrupt-<time>` instead of being overwritten by the next save.
+- A cooldown can never lock a player longer than one full cooldown, even if the game clock went backwards (restored backup, copied file).
+- A place whose dimension id is longer than 64 characters is ignored; it used to break the open-mirror packet for everyone who opened the list.
+- Saving places: a backend that never answers now fails after 30 s instead of leaving the player "busy" until restart; a SlayCraft Server version without the places API (a linkage error) counts as "unavailable" instead of crashing the use event.
+- Tests: regression tests for all of the above (unit and the headless server test). `-PtestPort=N` sets the server test port.
+
 ## 0.3.0
 - No client is required any more: LumenMirror registers nothing (no items, blocks, entities, menus, data components). The Magic Mirror is a vanilla compass and the Place Marker a vanilla echo shard, identified by `custom_data` and carrying name, lore, durability (`max_damage`), `repairable` and `custom_model_data` components. Clients without the mod (vanilla or Fabric) join normally. `lumenmirror:magic_mirror` / `lumenmirror:place_marker` no longer exist as item ids (not installed anywhere yet, so no migration).
 - Recipe now produces the compass with those components (`result.components`). Anvil repair, durability costs, cooldown, broken state and the rest of the rules are unchanged.
