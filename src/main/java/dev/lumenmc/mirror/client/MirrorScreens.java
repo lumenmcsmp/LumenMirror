@@ -2,6 +2,8 @@ package dev.lumenmc.mirror.client;
 
 import dev.lumenmc.mirror.net.MirrorEntry;
 import dev.lumenmc.mirror.net.OpenMirrorPayload;
+import dev.lumenmc.mirror.net.SavePlacePayload;
+import dev.lumenmc.mirror.net.SavePlaceResultPayload;
 import dev.lumenmc.mirror.net.TeleportRequestPayload;
 import dev.lumenmc.mirror.net.TeleportResultPayload;
 import dev.lumenmc.ui.feedback.Toasts;
@@ -23,6 +25,7 @@ final class MirrorScreens {
     private static long nonce = System.currentTimeMillis();
     private static boolean pending;
     private static ListScreen<MirrorEntry> current;
+    private static boolean saving;
 
     private MirrorScreens() {}
 
@@ -39,6 +42,7 @@ final class MirrorScreens {
                 .emptyText(Component.translatable("lumenmirror.screen.no_places"))
                 .action(new ListView.RowAction<>(e -> Component.translatable(pending ? "lumenmirror.screen.working" : "lumenmirror.screen.teleport"),
                         92, e -> e.reachable() && !pending, MirrorScreens::request));
+        if (LumenMirrorClient.canEdit) b.extra(Component.translatable("lumenmirror.screen.save"), MirrorScreens::openSave);
         current = b.build(null);
         Minecraft.getInstance().setScreenAndShow(current);
     }
@@ -51,6 +55,37 @@ final class MirrorScreens {
         } else {
             Toasts.warn(Component.translatable("lumenmirror.screen.title"), Component.literal(r.message()));
             if (current != null && mc.gui.screen() == current) current.refresh();
+        }
+    }
+
+    private static void openSave() {
+        if (saving) return;
+        Minecraft mc = Minecraft.getInstance();
+        mc.setScreenAndShow(new SaveDialog(mc.gui.screen(), Component.translatable("lumenmirror.dialog.save_title"), false, d -> {
+            if (!ClientPlayNetworking.canSend(SavePlacePayload.TYPE)) {
+                Toasts.warn(Component.translatable("lumenmirror.screen.title"), Component.translatable("lumenmirror.no_server"));
+                return;
+            }
+            saving = true;
+            ClientPlayNetworking.send(new SavePlacePayload(SavePlacePayload.HERE, d.name(), d.category(), d.note(), ++nonce));
+        }));
+    }
+
+    /** The marker block flow: the server asked for a name; the dialog opens straight over the game. */
+    static void openMarker(Minecraft mc, long markerNonce) {
+        mc.setScreenAndShow(new SaveDialog(new SaveDialog.Blank(), Component.translatable("lumenmirror.dialog.marker_title"), true, d -> {
+            if (ClientPlayNetworking.canSend(SavePlacePayload.TYPE)) {
+                ClientPlayNetworking.send(new SavePlacePayload(SavePlacePayload.MARKER, d.name(), d.category(), d.note(), markerNonce));
+            }
+        }));
+    }
+
+    static void onSaveResult(Minecraft mc, SavePlaceResultPayload r) {
+        saving = false;
+        if (r.ok()) {
+            if (mc.player != null) mc.player.sendOverlayMessage(Component.literal(r.message()));
+        } else {
+            Toasts.warn(Component.translatable("lumenmirror.screen.title"), Component.literal(r.message()));
         }
     }
 

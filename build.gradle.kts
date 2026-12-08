@@ -13,7 +13,10 @@ dependencies {
     implementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
     // LumenUI: shared GUI library (client only). Release jar in libs/, not committed; see README.
     compileOnly(files("libs/lumenui-${property("deps.lumenui")}+${property("deps.minecraft")}.jar"))
+    // SlayCraft Server (optional, server only): the write API for saving places. References live in one isolated class.
+    compileOnly(files("libs/slaycraft-server-1.10.0+26.3.jar"))
     runtimeOnly(files("libs/lumenui-${property("deps.lumenui")}+${property("deps.minecraft")}.jar"))
+    testImplementation(files("libs/slaycraft-server-1.10.0+26.3.jar"))
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

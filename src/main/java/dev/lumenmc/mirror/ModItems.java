@@ -20,6 +20,11 @@ public final class ModItems {
     public static final Item MAGIC_MIRROR = Registry.register(BuiltInRegistries.ITEM, KEY,
             new MirrorItem(new Item.Properties().setId(KEY).durability(DURABILITY).rarity(Rarity.RARE).repairable(REPAIR_MATERIALS)));
 
+    private static final ResourceKey<Item> MARKER_KEY = ResourceKey.create(Registries.ITEM, LumenMirror.id("place_marker"));
+    /** Places a vanilla lodestone and saves a place (operators only). Not a block item: no custom block exists. */
+    public static final Item PLACE_MARKER = Registry.register(BuiltInRegistries.ITEM, MARKER_KEY,
+            new PlaceMarkerItem(new Item.Properties().setId(MARKER_KEY).rarity(Rarity.EPIC).stacksTo(16)));
+
     private ModItems() {}
 
     public static Identifier id() {
@@ -27,6 +32,9 @@ public final class ModItems {
     }
 
     public static void init() {
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(MAGIC_MIRROR));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> {
+            e.accept(MAGIC_MIRROR);
+            e.accept(PLACE_MARKER);
+        });
     }
 }

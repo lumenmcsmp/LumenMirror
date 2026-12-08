@@ -3,7 +3,11 @@ package dev.lumenmc.mirror;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.lumenmc.mirror.net.MirrorEntry;
+import dev.lumenmc.mirror.net.CanEditPayload;
+import dev.lumenmc.mirror.net.OpenMarkerPayload;
 import dev.lumenmc.mirror.net.OpenMirrorPayload;
+import dev.lumenmc.mirror.net.SavePlacePayload;
+import dev.lumenmc.mirror.net.SavePlaceResultPayload;
 import dev.lumenmc.mirror.net.TeleportRequestPayload;
 import dev.lumenmc.mirror.net.TeleportResultPayload;
 import io.netty.buffer.Unpooled;
@@ -67,5 +71,36 @@ class CodecTest {
         for (int i = 0; i < MirrorEntry.MAX_ENTRIES + 10; i++) many.add(new MirrorEntry("p" + i, "n", "otro", "minecraft:overworld", true, ""));
         OpenMirrorPayload out = roundTrip(OpenMirrorPayload.CODEC, new OpenMirrorPayload(many, "none", 0, 0, 0, 0, 0));
         assertEquals(MirrorEntry.MAX_ENTRIES, out.entries().size());
+    }
+
+    @Test
+    void savePayloadsRoundTrip() {
+        SavePlacePayload q = new SavePlacePayload(SavePlacePayload.HERE, "Casa ñandú", "base", "cerca del río", 9_000_000_000L);
+        assertEquals(q, roundTrip(SavePlacePayload.CODEC, q));
+        SavePlaceResultPayload r = new SavePlaceResultPayload(5, false, "Ya existe");
+        assertEquals(r, roundTrip(SavePlaceResultPayload.CODEC, r));
+        assertEquals(new CanEditPayload(true), roundTrip(CanEditPayload.CODEC, new CanEditPayload(true)));
+        assertEquals(new OpenMarkerPayload(77), roundTrip(OpenMarkerPayload.CODEC, new OpenMarkerPayload(77)));
+    }
+
+    @Test
+    void newChannelsAreVersionedAndOpenListIsUnchanged() {
+        assertEquals("lumenmirror:save_place_v1", SavePlacePayload.TYPE.id().toString());
+        assertEquals("lumenmirror:save_result_v1", SavePlaceResultPayload.TYPE.id().toString());
+        assertEquals("lumenmirror:can_edit_v1", CanEditPayload.TYPE.id().toString());
+        assertEquals("lumenmirror:open_marker_v1", OpenMarkerPayload.TYPE.id().toString());
+        // 0.1.0 clients keep the same list channel, so they still open the mirror
+        assertEquals("lumenmirror:open_v2", OpenMirrorPayload.TYPE.id().toString());
+    }
+
+    @Test
+    void oversizedSaveFieldsAreRejectedOnDecode() {
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        buf.writeUtf("here", 8);
+        buf.writeUtf("x".repeat(1000), 2000);
+        buf.writeUtf("base", 16);
+        buf.writeUtf("", 1200);
+        buf.writeLong(1);
+        assertThrows(RuntimeException.class, () -> SavePlacePayload.CODEC.decode(buf));
     }
 }

@@ -1,10 +1,19 @@
 package dev.lumenmc.mirror;
 
+import dev.lumenmc.mirror.net.CanEditPayload;
+import dev.lumenmc.mirror.net.OpenMarkerPayload;
 import dev.lumenmc.mirror.net.OpenMirrorPayload;
+import dev.lumenmc.mirror.net.SavePlacePayload;
+import dev.lumenmc.mirror.net.SavePlaceResultPayload;
+import dev.lumenmc.mirror.save.MarkerService;
+import dev.lumenmc.mirror.save.SaveBackends;
+import dev.lumenmc.mirror.save.SaveNet;
 import dev.lumenmc.mirror.net.TeleportRequestPayload;
 import dev.lumenmc.mirror.net.TeleportResultPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -25,12 +34,30 @@ public final class LumenMirror implements ModInitializer {
         Config.load();
         PlaceProviders.init();
         ModItems.init();
+        SaveBackends.init();
         PayloadTypeRegistry.clientboundPlay().register(OpenMirrorPayload.TYPE, OpenMirrorPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TeleportResultPayload.TYPE, TeleportResultPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TeleportRequestPayload.TYPE, TeleportRequestPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CanEditPayload.TYPE, CanEditPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenMarkerPayload.TYPE, OpenMarkerPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SavePlaceResultPayload.TYPE, SavePlaceResultPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SavePlacePayload.TYPE, SavePlacePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SavePlacePayload.TYPE, (payload, context) ->
+                context.server().execute(() -> SaveNet.handle(context.player(), payload)));
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) ->
+                !(player instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof net.minecraft.server.level.ServerLevel sl)
+                        || MarkerService.onBreak(sp, sl, pos, state));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % 200 == 0) MarkerService.cleanup(server);
+        });
         ServerPlayNetworking.registerGlobalReceiver(TeleportRequestPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> MirrorService.handleRequest(context.player(), payload.placeId(), payload.nonce())));
         ServerLifecycleEvents.SERVER_STARTING.register(MirrorService::start);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> MirrorService.forget(handler.getPlayer().getUUID()));
+        ServerLifecycleEvents.SERVER_STARTING.register(MarkerService::start);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            MirrorService.forget(handler.getPlayer().getUUID());
+            SaveNet.forget(handler.getPlayer().getUUID());
+            MarkerService.forget(handler.getPlayer().getUUID());
+        });
     }
 }

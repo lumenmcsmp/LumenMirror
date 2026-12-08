@@ -133,6 +133,9 @@ public final class MirrorService {
             tell(player, Lang.tr(lang, Gate.Result.BROKEN.langKey()));
             return;
         }
+        if (ServerPlayNetworking.canSend(player, dev.lumenmc.mirror.net.CanEditPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new dev.lumenmc.mirror.net.CanEditPayload(dev.lumenmc.mirror.save.SaveService.canEdit(player)));
+        }
         ServerPlayNetworking.send(player, buildOpen(player));
     }
 

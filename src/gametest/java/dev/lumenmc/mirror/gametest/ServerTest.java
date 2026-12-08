@@ -9,6 +9,16 @@ import dev.lumenmc.mirror.Place;
 import dev.lumenmc.mirror.PlaceProvider;
 import dev.lumenmc.mirror.PlaceProviders;
 import dev.lumenmc.mirror.net.MirrorEntry;
+import dev.lumenmc.mirror.save.MarkerService;
+import dev.lumenmc.mirror.save.MarkerStore;
+import dev.lumenmc.mirror.save.Outcome;
+import dev.lumenmc.mirror.save.SaveBackends;
+import dev.lumenmc.mirror.save.SavePlaceBackend;
+import dev.lumenmc.mirror.save.SaveRequest;
+import dev.lumenmc.mirror.save.SaveResult;
+import dev.lumenmc.mirror.save.SaveService;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.Direction;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -272,5 +282,178 @@ public class ServerTest implements ModInitializer {
         giveMirror(0);
         for (int i = 0; i < 12; i++) MirrorService.handleRequest(p, "home", 200 + i);
         check(mirror().getDamageValue() == 5, "rate limit lets 5 requests through per window (got " + mirror().getDamageValue() + ")");
+
+        saveTests(cfg);
+    }
+
+    // ---- fase 2: guardar lugares y marcadores ---------------------------------------------------------------
+
+    /** A backend that records what it gets and answers what the test says. */
+    private static final class FakeBackend implements SavePlaceBackend {
+        final List<SaveRequest> calls = new ArrayList<>();
+        SaveResult answer = SaveResult.CREATED;
+        boolean available = true;
+        boolean explode;
+
+        public boolean available() {
+            return available;
+        }
+
+        public CompletableFuture<SaveResult> create(SaveRequest r) {
+            calls.add(r);
+            if (explode) return CompletableFuture.failedFuture(new IllegalStateException("boom"));
+            return CompletableFuture.completedFuture(answer);
+        }
+    }
+
+    private Outcome save(String name, String cat, String note) throws Exception {
+        return SaveService.saveHere(p, name, cat, note).get();
+    }
+
+    private int markerItems() {
+        int n = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (st.is(ModItems.PLACE_MARKER)) n += st.getCount();
+        }
+        return n;
+    }
+
+    private void saveTests(Config cfg) throws Exception {
+        FakeBackend fake = new FakeBackend();
+        SaveBackends.use(fake);
+        SaveService.hop = srv -> Runnable::run;
+        cfg.saveButtonEnabled = true;
+        cfg.placeMarkerEnabled = true;
+        reset();
+        giveMirror(0);
+        p.setPos(12.7, gy, -7.2);
+        var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
+
+        // 15. not an operator: refused, the backend is never called, the button is hidden
+        check(!SaveService.isAdmin(p), "test player is not an operator at first");
+        check(!SaveService.canEdit(p), "non-operator does not get the save button");
+        Outcome o = save("Casa", "base", "x");
+        check(!o.ok() && fake.calls.isEmpty(), "non-operator save refused without calling the backend (" + o.message() + ")");
+
+        // 16. operator saves where they stand
+        server.getPlayerList().op(nameAndId);
+        check(SaveService.isAdmin(p), "op gives permission level 2");
+        check(SaveService.canEdit(p), "operator gets the save button");
+        o = save("  Casa ñandú ", "BASE", " cerca ");
+        check(o.ok() && o.result() == SaveResult.CREATED && o.message().contains("Casa ñandú"), "operator save accepted: " + o.message());
+        SaveRequest r = fake.calls.get(0);
+        check(r.dimension().equals("minecraft:overworld") && r.x() == 12 && r.z() == -8 && r.y() == p.blockPosition().getY(),
+                "position and dimension come from the player (" + r.x() + "," + r.y() + "," + r.z() + ")");
+        check(r.name().equals("Casa ñandú") && r.category().equals("base") && "cerca".equals(r.note()) && r.source().equals("game")
+                && r.sourceRef() == null && r.playerName().equals("Tester2") && r.playerUuid().equals(p.getUUID()), "request carries trimmed input, source game, null ref, player identity");
+
+        // 17. validation: nothing reaches the backend
+        int calls = fake.calls.size();
+        check(!save("", "base", null).ok() && !save("x".repeat(65), "base", null).ok(), "empty / too long name refused");
+        check(!save("ok", "granja", null).ok() && !save("ok", null, null).ok(), "category other than base/otro refused");
+        check(!save("ok", "base", "n".repeat(301)).ok(), "note over 300 refused");
+        check(fake.calls.size() == calls, "invalid input never calls the backend");
+
+        // 18. no mirror, switch off
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        check(!save("ok", "base", null).ok() && fake.calls.size() == calls, "no mirror in hand: refused");
+        giveMirror(0);
+        cfg.saveButtonEnabled = false;
+        check(!save("ok", "base", null).ok() && !SaveService.canEdit(p) && fake.calls.size() == calls, "saveButtonEnabled=false: refused and no button");
+        cfg.saveButtonEnabled = true;
+
+        // 19. every backend result maps to a message, in both languages
+        for (SaveResult res : SaveResult.values()) {
+            fake.answer = res;
+            o = save("Casa", "otro", null);
+            check(o.ok() == res.success() && o.result() == res && !o.message().isEmpty() && !o.message().startsWith("lumenmirror."),
+                    "result " + res + " -> ok=" + o.ok() + " '" + o.message() + "'");
+        }
+        fake.answer = SaveResult.NAME_TAKEN;
+        check(SaveService.message("es_ar", SaveResult.NAME_TAKEN, "Casa").equals("Ya existe un lugar llamado \"Casa\""), "messages follow the client language");
+
+        // 20. backend gone, backend failing
+        fake.answer = SaveResult.CREATED;
+        fake.available = false;
+        o = save("Casa", "base", null);
+        check(!o.ok() && o.result() == null && !SaveService.canEdit(p), "backend unavailable: refused, no button");
+        fake.available = true;
+        fake.explode = true;
+        o = save("Casa", "base", null);
+        check(!o.ok() && o.result() == SaveResult.UNAVAILABLE, "a failing backend answers UNAVAILABLE");
+        fake.explode = false;
+        SaveBackends.use(null);
+        check(!SaveService.canEdit(p) && !save("Casa", "base", null).ok(), "no backend installed: refused");
+        SaveBackends.use(fake);
+
+        // 21. place markers
+        MarkerService.useStore(new MarkerStore(Files.createTempDirectory("lumenmirror-markers").resolve("m.json")));
+        var level = server.overworld();
+        BlockPos ground = new BlockPos(5, gy - 1, 5);
+        BlockPos spot = ground.above();
+        level.setBlock(spot, Blocks.AIR.defaultBlockState(), 3);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.PLACE_MARKER, 2));
+        server.getPlayerList().deop(nameAndId);
+        check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "non-operator cannot start a marker");
+        server.getPlayerList().op(nameAndId);
+        cfg.placeMarkerEnabled = false;
+        check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "placeMarkerEnabled=false: refused");
+        cfg.placeMarkerEnabled = true;
+        fake.calls.clear();
+        fake.answer = SaveResult.CREATED;
+
+        var begin = MarkerService.begin(p, ground, Direction.UP, false);
+        check(begin.ok() && level.getBlockState(spot).isAir(), "begin ok and nothing placed before the dialog answers");
+        o = MarkerService.confirm(p, "Granja X", "otro", "n", begin.nonce() + 1).get();
+        check(!o.ok() && level.getBlockState(spot).isAir() && fake.calls.isEmpty(), "wrong nonce: refused, nothing placed");
+        begin = MarkerService.begin(p, ground, Direction.UP, false);
+        o = MarkerService.confirm(p, "", "otro", null, begin.nonce()).get();
+        check(!o.ok() && level.getBlockState(spot).isAir() && fake.calls.isEmpty(), "invalid name: refused, nothing placed");
+        begin = MarkerService.begin(p, ground, Direction.UP, false);
+        o = MarkerService.confirm(p, "Granja X", "otro", "n", begin.nonce()).get();
+        check(o.ok() && level.getBlockState(spot).is(Blocks.LODESTONE), "marker confirmed: lodestone placed (" + o.message() + ")");
+        check(p.getMainHandItem().getCount() == 1, "one marker item consumed");
+        var marker = MarkerService.store().get("minecraft:overworld", 5, gy, 5);
+        check(marker != null && marker.name().equals("Granja X") && marker.category().equals("otro"), "marker remembered in the store");
+        SaveRequest mr = fake.calls.get(0);
+        check(mr.source().equals("block") && mr.sourceRef().equals("minecraft:overworld:5," + gy + ",5") && mr.x() == 5 && mr.y() == gy + 1 && mr.z() == 5
+                && mr.dimension().equals("minecraft:overworld"), "backend got source block and the position as stable ref");
+        o = MarkerService.confirm(p, "Granja X", "otro", "n", begin.nonce()).get();
+        check(!o.ok() && fake.calls.size() == 1, "a nonce cannot be used twice");
+
+        // 22. backend refuses: the block and the marker are undone, the item comes back
+        BlockPos ground2 = new BlockPos(8, gy - 1, 5);
+        BlockPos spot2 = ground2.above();
+        fake.answer = SaveResult.NAME_TAKEN;
+        begin = MarkerService.begin(p, ground2, Direction.UP, false);
+        o = MarkerService.confirm(p, "Granja X", "otro", null, begin.nonce()).get();
+        check(!o.ok() && o.result() == SaveResult.NAME_TAKEN && level.getBlockState(spot2).isAir()
+                && MarkerService.store().get("minecraft:overworld", 8, gy, 5) == null, "refused by the panel: lodestone and marker removed");
+        check(markerItems() == 1, "refused by the panel: the item is given back (items " + markerItems() + ")");
+        fake.answer = SaveResult.CREATED;
+
+        // 23. breaking
+        server.getPlayerList().deop(nameAndId);
+        boolean allowed = MarkerService.onBreak(p, level, spot, level.getBlockState(spot));
+        check(!allowed && level.getBlockState(spot).is(Blocks.LODESTONE) && MarkerService.store().get("minecraft:overworld", 5, gy, 5) != null,
+                "non-operator cannot break a marker");
+        level.setBlock(new BlockPos(9, gy, 9), Blocks.LODESTONE.defaultBlockState(), 3);
+        check(MarkerService.onBreak(p, level, new BlockPos(9, gy, 9), Blocks.LODESTONE.defaultBlockState()), "an ordinary lodestone breaks normally");
+        server.getPlayerList().op(nameAndId);
+        int before = markerItems();
+        allowed = MarkerService.onBreak(p, level, spot, level.getBlockState(spot));
+        check(!allowed && level.getBlockState(spot).isAir() && MarkerService.store().get("minecraft:overworld", 5, gy, 5) == null,
+                "operator breaks the marker: block and local marker removed, vanilla break cancelled");
+        check(markerItems() == before + 1 && fake.calls.size() == 2, "operator gets the item back and nothing is sent to the panel");
+
+        // 24. a marker whose block vanished is forgotten
+        begin = MarkerService.begin(p, ground, Direction.UP, false);
+        MarkerService.confirm(p, "Temp", "base", null, begin.nonce()).get();
+        check(MarkerService.store().get("minecraft:overworld", 5, gy, 5) != null, "second marker placed");
+        level.setBlock(spot, Blocks.AIR.defaultBlockState(), 3);
+        MarkerService.cleanup(server);
+        check(MarkerService.store().get("minecraft:overworld", 5, gy, 5) == null, "cleanup forgets a marker whose block is gone");
+        SaveBackends.use(null);
     }
 }

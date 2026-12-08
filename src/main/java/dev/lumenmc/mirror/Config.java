@@ -47,6 +47,10 @@ public final class Config {
     public int combatSeconds = 10;
     /** Blocks around the saved spot searched for safe ground. */
     public int safeSearchRadius = 3;
+    /** Show "Save this place" in the mirror screen to operators (needs the SlayCraft Server mod with writes configured). */
+    public boolean saveButtonEnabled = true;
+    /** Allow operators to place and name the Place Marker item (needs the SlayCraft Server mod with writes configured). */
+    public boolean placeMarkerEnabled = true;
 
     public CostMode mode() {
         return CostMode.parse(costMode);

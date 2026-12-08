@@ -37,6 +37,8 @@ A magic mirror for Fabric (Minecraft 26.3, client and server). Right-click it, p
 | cooldownSeconds | 30 | wait between trips (0 = none) |
 | combatSeconds | 10 | refuse this long after a fight (0 = never) |
 | safeSearchRadius | 3 | blocks searched for safe ground |
+| saveButtonEnabled | true | show "Save this place" to operators |
+| placeMarkerEnabled | true | operators can use the Place Marker item |
 
 ## Places
 The mirror lists places from a **place provider**:
@@ -57,16 +59,26 @@ public record Place(String id, String name, String category, String dimension, d
 - `get` answers for ids in `list()` and no others; ids are 1-64 chars of `A-Za-z0-9_.:-`.
 - Return immutable data, never null.
 - Register with the `lumenmirror-places` entrypoint in `fabric.mod.json` (`"lumenmirror-places": ["your.pkg.YourProvider"]`, public no-arg constructor) or `PlaceProviders.register(provider)` at init.
-- There is no SlayCraft adapter yet: it is written once the SlayCraft places API exists.
+- There is no SlayCraft read adapter yet: the list still comes from the fallback file until one is written (saving places already works, see below).
+
+## Saving places (operators)
+Needs the **SlayCraft Server** mod (1.10.0 or newer) with its panel writes configured (`config/slaycraft-server/panel.json`). Without it the button and the marker are hidden or refuse. LumenMirror never talks to the panel itself, only to that mod's Java API, through one isolated adapter class (`SlayCraftBackend`) behind the `SavePlaceBackend` interface.
+
+- **Save this place** button in the mirror screen, visible only to operators (permission level 2). It opens a dialog (name, category base/otro, note). The server checks again that you are an operator, holding a mirror, validates the text (name 1-64, note up to 300), takes **your own** dimension and block position (Overworld or Nether only) and asks the panel to save it with source `game`. The answer (saved, name taken, panel full, rate limited, panel unreachable, not configured...) shows in your language, and the list refreshes. Limit: 10 saves per hour per player (SlayCraft's own limit).
+- **Place Marker** item (`lumenmirror:place_marker`, give it with `/give`; it is also in the Tools tab). An operator right-clicks a block with it, a dialog asks for name and category, and the server places a marker and saves a place with source `block`. The place is saved standing on top of the marker and its reference is the block position, so placing a marker at the same spot again updates the same place instead of creating a duplicate.
+- Breaking a marker: only operators can. The lodestone and the local marker are removed and the item is given back, but the **place stays in the panel** (the game has no way to delete places): delete it there. If a marker's block is destroyed some other way (explosion, piston), the marker is forgotten within a few seconds, and the place also stays.
+
+### Why the marker is a vanilla lodestone
+The marker is a normal item that places a vanilla **lodestone**; the world's marker list (`world/lumenmirror/markers.json`) is what makes that lodestone a marker. No custom block is registered, so the placed block looks and loads like any lodestone for every client and nothing breaks in a world. The item itself still needs the mod on the client (the mirror already does). Trade-offs: lodestones placed by hand are never markers, and a marker looks like a lodestone (a compass can be linked to it, by design of the vanilla block). Waystones were not used, as decided.
 
 ## Network
-Versioned channels: `lumenmirror:open_v2` (S2C), `lumenmirror:teleport_v2` (C2S: place id + nonce), `lumenmirror:result_v2` (S2C). Old clients simply cannot talk to a newer server.
+Versioned channels: `lumenmirror:open_v2` (S2C), `lumenmirror:teleport_v2` (C2S: place id + nonce), `lumenmirror:result_v2` (S2C). Saving adds `lumenmirror:can_edit_v1` (S2C flag sent before the list), `save_place_v1` (C2S: kind, name, category, note, nonce), `save_result_v1` (S2C) and `open_marker_v1` (S2C). The list channel is unchanged, so a 0.1.0 client still opens the mirror (without the save button); old clients simply cannot use the new features.
 
 ## Build
 ```
 ./gradlew build test runServerTest
 ```
-Java 25. The LumenUI release jar (`lumenui-0.3.0+26.3.jar`) goes in `libs/` (not committed). The screen needs LumenUI on the client; the server does not.
+Java 25. The LumenUI release jar (`lumenui-0.3.0+26.3.jar`) and the SlayCraft Server jar (`slaycraft-server-1.10.0+26.3.jar`, compile only) go in `libs/` (not committed). The screen needs LumenUI on the client; the server does not.
 
 ## License
 MIT
