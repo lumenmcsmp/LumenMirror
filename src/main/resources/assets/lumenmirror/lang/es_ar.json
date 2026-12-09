@@ -1,6 +1,6 @@
 {
   "item.lumenmirror.magic_mirror": "Espejo mágico",
-  "lumenmirror.tooltip.use": "Clic derecho para elegir un lugar y viajar",
+  "lumenmirror.tooltip.use": "Clic derecho para viajar",
   "lumenmirror.tooltip.broken": "Roto: repará en un yunque",
   "lumenmirror.screen.title": "Espejo mágico",
   "lumenmirror.screen.teleport": "Teletransportar",
@@ -76,5 +76,15 @@
   "lumenmirror.marker.removed": "Marcador \"%1$s\" quitado. El lugar sigue en el panel: borralo ahí si no lo querés",
   "lumenmirror.chat.header": "Espejo Mágico: hacé clic en un lugar para viajar",
   "lumenmirror.chat.click": "Clic para viajar acá",
-  "lumenmirror.chat.more": "...y %1$s más (usá el mod para verlos todos)"
+  "lumenmirror.chat.more": "...y %1$s más (usá el mod para verlos todos)",
+  "lumenmirror.home.ok": "El espejo te lleva a tu punto de reaparición",
+  "lumenmirror.home.no_respawn": "No tenés cama ni nexo de reaparición: el espejo te lleva al spawn del mundo",
+  "lumenmirror.home.missing": "Tu cama o nexo de reaparición no está o está bloqueado: el espejo te lleva al spawn del mundo",
+  "lumenmirror.panel_off": "Los lugares guardados están desactivados: usá el espejo para ir a tu punto de reaparición",
+  "lumenmirror.save.panel_off": "No se pueden guardar lugares: la conexión con el panel está desactivada en este servidor",
+  "lumenmirror.marker.panel_off": "Los marcadores están desactivados: la conexión con el panel está apagada en este servidor",
+  "lumenmirror.command.reloaded": "Config de LumenMirror recargada",
+  "lumenmirror.command.panel_on": "LumenMirror, conexión con el panel: ACTIVADA",
+  "lumenmirror.command.panel_off": "LumenMirror, conexión con el panel: DESACTIVADA (el espejo lleva al punto de reaparición)",
+  "lumenmirror.command.bad_config": "No se puede leer o escribir config/lumenmirror.json: no se cambió nada (mirá el log)"
 }

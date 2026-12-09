@@ -5,13 +5,15 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * {@code /lumenmirror go <id>}: the chat fallback for players without the mod. The clickable list the mirror prints runs it. It goes
  * through exactly the same server checks as the screen (mirror in hand, place marked for the mirror, cooldown, cost, safe landing...).
- * It is not advertised anywhere. {@code /lumenmirror give mirror|marker [player]} is for operators.
+ * It is not advertised anywhere. For operators: {@code /lumenmirror give mirror|marker [player]}, {@code /lumenmirror reload} (re-reads
+ * the config) and {@code /lumenmirror panel [on|off]} (shows or changes the panel connection).
  */
 public final class MirrorCommand {
     private MirrorCommand() {}
@@ -25,6 +27,16 @@ public final class MirrorCommand {
                                     MirrorService.handleCommand(p, StringArgumentType.getString(ctx, "id").trim());
                                     return 1;
                                 })))
+                .then(Commands.literal("reload")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .executes(ctx -> report(ctx.getSource(), Config.reload(Config.path()), "lumenmirror.command.reloaded")))
+                .then(Commands.literal("panel")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .executes(ctx -> report(ctx.getSource(), true, state()))
+                        .then(Commands.literal("on")
+                                .executes(ctx -> report(ctx.getSource(), Config.setPanelConnection(Config.path(), true), "lumenmirror.command.panel_on")))
+                        .then(Commands.literal("off")
+                                .executes(ctx -> report(ctx.getSource(), Config.setPanelConnection(Config.path(), false), "lumenmirror.command.panel_off"))))
                 .then(Commands.literal("give")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("mirror")
@@ -35,6 +47,21 @@ public final class MirrorCommand {
                                 .executes(ctx -> give(ctx.getSource().getPlayerOrException(), MirrorItems.createMarker(1)))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> give(EntityArgument.getPlayer(ctx, "player"), MirrorItems.createMarker(1)))))));
+    }
+
+    private static String state() {
+        return Config.INSTANCE.panelConnection ? "lumenmirror.command.panel_on" : "lumenmirror.command.panel_off";
+    }
+
+    private static int report(CommandSourceStack source, boolean ok, String key) {
+        String lang = source.getPlayer() == null ? "en_us" : source.getPlayer().clientInformation().language();
+        if (!ok) {
+            source.sendFailure(Component.literal(Lang.tr(lang, "lumenmirror.command.bad_config")));
+            return 0;
+        }
+        PlaceProviders.ensureLocalFile();
+        source.sendSuccess(() -> Component.literal(Lang.tr(lang, key)), true);
+        return 1;
     }
 
     private static int give(ServerPlayer p, ItemStack stack) {

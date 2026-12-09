@@ -1,12 +1,20 @@
 # LumenMirror
 
-A magic mirror for Fabric (Minecraft 26.3). Install it on the server; the client mod is optional (nobody is forced to have it). Right-click it, pick one of your server's saved places, and travel there. The server decides every trip.
+A magic mirror for Fabric (Minecraft 26.3). Install it on the server; the client mod is optional (nobody is forced to have it). Right-click it and travel to your respawn point, or, with the panel connection on, pick one of your server's saved places. The server decides every trip.
 
 **Report issues to:** https://github.com/lumenmcsmp/LumenMirror/issues
 
 ![LumenMirror](docs/thumbnail.png)
 
-## How it works
+## Panel connection (off by default)
+`panelConnection` in `config/lumenmirror.json`. Configs written before 0.4.0 do not have it, so they start **off**.
+
+- **Off**: using the mirror takes you **straight to your respawn point**, with no menu or list. It is vanilla's own respawn logic: your bed or respawn anchor in its dimension (an anchor charge is **not** used); if you have none, or it is missing, blocked or empty, you go to the world spawn and the chat says so. Your saved respawn point is never changed. Cooldown, cost, cross-dimension, combat, vehicle and broken rules apply as usual; `safeSearchRadius` does not (the landing is vanilla's). The panel's places and the local places file are not used, and "Save this place" and the Place Marker are disabled with a message (the marker item is not consumed).
+- **On**: the saved places list described below.
+
+Change it by editing the file and running `/lumenmirror reload`, or with `/lumenmirror panel on|off` (`/lumenmirror panel` shows the state). Both need permission level 2. A config file that cannot be read is never overwritten.
+
+## How it works (panel connection on)
 - Craft the **Magic Mirror** (4 diamonds, 4 ender pearls, 1 glass pane; the recipe is a normal datapack recipe, change it freely).
 - Hold it and right-click. A list opens with the places the server marked for the mirror: search, filter by category (base, granja, proyecto, otro), see the cost and the cooldown, press **Teleport**.
 - No key: the screen opens by using the item. The mod is needed on the server only; with the mod on the client you get the screen, without it a clickable chat list (see below).
@@ -28,6 +36,7 @@ A magic mirror for Fabric (Minecraft 26.3). Install it on the server; the client
 | option | default | meaning |
 |---|---|---|
 | enabled | true | master switch |
+| panelConnection | false | saved places, list and saving (see above); off = go to the respawn point |
 | costMode | durability | durability / xp / none |
 | durabilityPerTeleport | 1 | points per trip |
 | crossDimensionExtraDurability | 2 | extra points to another dimension |

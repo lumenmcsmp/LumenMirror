@@ -63,6 +63,7 @@ class PlacesTest {
 
     @Test
     void providersFilterHiddenAndSanitize() {
+        Config.INSTANCE.panelConnection = true;
         PlaceProviders.clearExternal();
         PlaceProviders.register(new PlaceProvider() {
             public List<Place> list() {

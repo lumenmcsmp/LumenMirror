@@ -8,7 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** config/lumenmirror.json. Read when the server starts. */
+/** config/lumenmirror.json. Read when the server starts and by {@code /lumenmirror reload}. A file that cannot be read is never rewritten. */
 public final class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public static Config INSTANCE = new Config();
@@ -29,6 +29,11 @@ public final class Config {
 
     /** Master switch. */
     public boolean enabled = true;
+    /**
+     * Use the panel: its saved places (or the local places file), the list, "Save this place" and the Place Marker. Off (the default,
+     * also for config files written before the option existed): using the mirror takes the player straight to their respawn point.
+     */
+    public boolean panelConnection = false;
     /** "durability" (the mirror wears out and ends up broken until repaired in an anvil), "xp" (player levels) or "none". */
     public String costMode = "durability";
     /** Durability points one teleport uses (the mirror has 64). */
@@ -56,23 +61,58 @@ public final class Config {
         return CostMode.parse(costMode);
     }
 
-    /** Loads (and rewrites, so new options show up) the config file; falls back to defaults when it is unreadable. */
+    /** Startup load. An unreadable file gives the defaults and is left on disk as it is. */
     public static void load() {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve("lumenmirror.json");
-        Config c = null;
-        try {
-            if (Files.exists(path)) c = GSON.fromJson(Files.readString(path), Config.class);
-        } catch (Exception e) {
-            LumenMirror.LOGGER.error("Bad config {}, using defaults", path, e);
-        }
-        if (c == null) c = new Config();
-        c.fix();
+        if (!reload(path())) INSTANCE = new Config();
+    }
+
+    public static Path path() {
+        return FabricLoader.getInstance().getConfigDir().resolve("lumenmirror.json");
+    }
+
+    /**
+     * Reads the file into {@link #INSTANCE} and rewrites it, so new options show up. When the file cannot be read nothing changes
+     * (neither the file nor the running config) and it returns false.
+     */
+    public static boolean reload(Path path) {
+        Config c = read(path);
+        if (c == null) return false;
         INSTANCE = c;
+        write(path, c);
+        return true;
+    }
+
+    /** Turns the panel connection on or off, keeping the rest of the file. False (and nothing changes) when the file cannot be read or written. */
+    public static boolean setPanelConnection(Path path, boolean on) {
+        Config c = read(path);
+        if (c == null) return false;
+        c.panelConnection = on;
+        if (!write(path, c)) return false;
+        INSTANCE = c;
+        return true;
+    }
+
+    /** The file's config (defaults when there is no file or it is empty), or null when it cannot be read. */
+    private static Config read(Path path) {
         try {
-            Files.createDirectories(path.getParent());
+            Config c = Files.exists(path) ? GSON.fromJson(Files.readString(path), Config.class) : null;
+            if (c == null) c = new Config();
+            c.fix();
+            return c;
+        } catch (Exception e) {
+            LumenMirror.LOGGER.error("Bad config {}: the file is left as it is", path, e);
+            return null;
+        }
+    }
+
+    private static boolean write(Path path, Config c) {
+        try {
+            if (path.getParent() != null) Files.createDirectories(path.getParent());
             Files.writeString(path, GSON.toJson(c));
+            return true;
         } catch (Exception e) {
             LumenMirror.LOGGER.error("Could not save {}", path, e);
+            return false;
         }
     }
 

@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.ArrayList;
@@ -128,6 +129,10 @@ public final class MirrorService {
             tell(player, Lang.tr(lang, Gate.Result.DISABLED.langKey()));
             return;
         }
+        if (!cfg.panelConnection) {
+            useHome(player);
+            return;
+        }
         ItemStack mirror = heldMirror(player);
         if (cfg.mode() == Config.CostMode.DURABILITY && usesLeft(mirror) == 0) {
             tell(player, Lang.tr(lang, Gate.Result.BROKEN.langKey()));
@@ -169,6 +174,65 @@ public final class MirrorService {
         return new OpenMirrorPayload(entries, cfg.mode().name().toLowerCase(java.util.Locale.ROOT), Cost.amount(cfg, false),
                 cfg.mode() == Config.CostMode.NONE ? 0 : Cost.amount(cfg, true) - Cost.amount(cfg, false), uses,
                 cfg.cooldownSeconds, left);
+    }
+
+    // ---- panel connection off: straight to the respawn point ---------------------------------------------------
+
+    /** What happened on a direct trip: the result and the message the player gets. {@code fallback}: it ended at the world spawn. */
+    public record HomeTrip(Gate.Result result, boolean fallback, String message) {}
+
+    /** Using the mirror with the panel connection off: trip to the respawn point and tell the player how it went. */
+    public static HomeTrip useHome(ServerPlayer player) {
+        HomeTrip trip;
+        if (!LIMITER.allow(player.getUUID(), now(player.level().getServer()))) {
+            trip = new HomeTrip(Gate.Result.RATE_LIMIT, false, Lang.tr(lang(player), Gate.Result.RATE_LIMIT.langKey()));
+        } else {
+            trip = teleportHome(player);
+        }
+        // the world spawn warning goes to the chat so it is not missed; the rest to the action bar
+        player.sendSystemMessage(Component.literal(trip.message()), !trip.fallback());
+        return trip;
+    }
+
+    /**
+     * Same rules, cost, rollback and cooldown as a trip to a place. The destination is what vanilla would use to respawn the player (bed or
+     * respawn anchor in its dimension, else the world spawn), without using an anchor charge and without touching the saved respawn point.
+     */
+    public static HomeTrip teleportHome(ServerPlayer player) {
+        Config cfg = Config.INSTANCE;
+        MinecraftServer server = player.level().getServer();
+        long tick = now(server);
+        ItemStack mirror = heldMirror(player);
+        int uses = usesLeft(mirror);
+        boolean durability = cfg.mode() == Config.CostMode.DURABILITY;
+        boolean broken = durability && uses == 0;
+        boolean passenger = player.isPassenger() || player.isVehicle();
+        // first without a destination: looking for the respawn point loads chunks, so refuse before when we can
+        Gate.Result r = Gate.check(cfg, new Gate.Input(!mirror.isEmpty(), broken, true, false, usable(player), passenger,
+                ticksSinceCombat(player), tick, cooldowns.last(player.getUUID()), true));
+        if (r != Gate.Result.OK) return refused(player, r, false);
+
+        // false: never use up a respawn anchor charge
+        TeleportTransition to = player.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING);
+        ServerPlayer.RespawnConfig own = player.getRespawnConfig();
+        boolean fallback = own == null || to.missingRespawnBlock() || server.getLevel(own.respawnData().dimension()) == null;
+        ServerLevel dest = to.newLevel();
+        boolean cross = dest != player.level();
+        r = Gate.check(cfg, new Gate.Input(true, broken, true, cross, true, passenger, ticksSinceCombat(player), tick,
+                cooldowns.last(player.getUUID()), Cost.canPay(cfg, cross, uses, player.experienceLevel)));
+        if (r == Gate.Result.OK) {
+            r = chargeAndMove(player, mirror, dest, to.position().x, to.position().y, to.position().z, cross, tick);
+        }
+        if (r != Gate.Result.OK) return refused(player, r, cross);
+        String key = !fallback ? "lumenmirror.home.ok" : own == null ? "lumenmirror.home.no_respawn" : "lumenmirror.home.missing";
+        return new HomeTrip(r, fallback, Lang.tr(lang(player), key));
+    }
+
+    private static HomeTrip refused(ServerPlayer player, Gate.Result r, boolean cross) {
+        Config cfg = Config.INSTANCE;
+        String lang = lang(player);
+        String msg = r == Gate.Result.NO_COST ? Lang.tr(lang, r.langKey(), costText(lang, cfg, Cost.amount(cfg, cross))) : denial(player, r, "");
+        return new HomeTrip(r, false, msg);
     }
 
     // ---- teleporting -----------------------------------------------------------------------------------------
@@ -267,6 +331,7 @@ public final class MirrorService {
             boolean cross = p.isPresent() && !p.get().dimension().equals(player.level().dimension().identifier().toString());
             return Lang.tr(lang, r.langKey(), costText(lang, cfg, Cost.amount(cfg, cross)));
         }
+        if (r == Gate.Result.NO_PLACE && !cfg.panelConnection) return Lang.tr(lang, "lumenmirror.panel_off");
         return Lang.tr(lang, r.langKey());
     }
 
@@ -294,10 +359,17 @@ public final class MirrorService {
         Optional<SafeSpot.Pos> spot = findSpot(dest, pl, cfg.safeSearchRadius);
         if (spot.isEmpty()) return Gate.Result.NO_SPOT;
 
+        return chargeAndMove(player, mirror, dest, spot.get().x() + 0.5, spot.get().y(), spot.get().z() + 0.5, cross, tick);
+    }
+
+    /** Charges, moves and starts the cooldown; a move that fails gives the charge back. */
+    private static Gate.Result chargeAndMove(ServerPlayer player, ItemStack mirror, ServerLevel dest, double x, double y, double z,
+                                             boolean cross, long tick) {
+        Config cfg = Config.INSTANCE;
         Charge charge = Charge.take(cfg, player, mirror, Cost.amount(cfg, cross));
         boolean moved;
         try {
-            moved = teleporter.teleport(player, dest, spot.get().x() + 0.5, spot.get().y(), spot.get().z() + 0.5);
+            moved = teleporter.teleport(player, dest, x, y, z);
         } catch (RuntimeException e) {
             LumenMirror.LOGGER.error("Mirror teleport threw", e);
             moved = false;

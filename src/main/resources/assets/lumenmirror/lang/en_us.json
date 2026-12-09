@@ -1,6 +1,6 @@
 {
   "item.lumenmirror.magic_mirror": "Magic Mirror",
-  "lumenmirror.tooltip.use": "Right-click to pick a place and travel there",
+  "lumenmirror.tooltip.use": "Right-click to travel",
   "lumenmirror.tooltip.broken": "Broken: repair it in an anvil",
   "lumenmirror.screen.title": "Magic Mirror",
   "lumenmirror.screen.teleport": "Teleport",
@@ -76,5 +76,15 @@
   "lumenmirror.marker.removed": "Marker \"%1$s\" removed. The place stays in the panel: delete it there if you do not want it",
   "lumenmirror.chat.header": "Magic Mirror: click a place to travel there",
   "lumenmirror.chat.click": "Click to travel here",
-  "lumenmirror.chat.more": "...and %1$s more (use the mod to see them all)"
+  "lumenmirror.chat.more": "...and %1$s more (use the mod to see them all)",
+  "lumenmirror.home.ok": "The mirror takes you to your respawn point",
+  "lumenmirror.home.no_respawn": "You have no bed or respawn anchor set: the mirror takes you to the world spawn",
+  "lumenmirror.home.missing": "Your bed or respawn anchor is missing or blocked: the mirror takes you to the world spawn",
+  "lumenmirror.panel_off": "Saved places are off: use the mirror to go to your respawn point",
+  "lumenmirror.save.panel_off": "Saving places is off: the panel connection is disabled on this server",
+  "lumenmirror.marker.panel_off": "Place markers are off: the panel connection is disabled on this server",
+  "lumenmirror.command.reloaded": "LumenMirror config reloaded",
+  "lumenmirror.command.panel_on": "LumenMirror panel connection: ON",
+  "lumenmirror.command.panel_off": "LumenMirror panel connection: OFF (the mirror goes to the respawn point)",
+  "lumenmirror.command.bad_config": "config/lumenmirror.json cannot be read or written: nothing changed (see the log)"
 }

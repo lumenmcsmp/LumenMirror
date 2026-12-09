@@ -38,7 +38,7 @@ public final class SaveService {
     /** Should this player see the "Save this place" button? */
     public static boolean canEdit(ServerPlayer p) {
         Config c = Config.INSTANCE;
-        return c.enabled && c.saveButtonEnabled && SaveBackends.available() && isAdmin(p);
+        return c.enabled && c.panelConnection && c.saveButtonEnabled && SaveBackends.available() && isAdmin(p);
     }
 
     static String lang(ServerPlayer p) {
@@ -50,6 +50,7 @@ public final class SaveService {
         String lang = lang(p);
         Config cfg = Config.INSTANCE;
         if (!cfg.enabled || !cfg.saveButtonEnabled) return done(Outcome.fail(Lang.tr(lang, "lumenmirror.save.off")));
+        if (!cfg.panelConnection) return done(Outcome.fail(Lang.tr(lang, "lumenmirror.save.panel_off")));
         if (MirrorService.heldMirror(p).isEmpty()) return done(Outcome.fail(Lang.tr(lang, "lumenmirror.denied.no_item")));
         if (!p.isAlive() || p.isDeadOrDying() || p.isSpectator()) return done(Outcome.fail(Lang.tr(lang, "lumenmirror.denied.dead")));
         // the position and the dimension are the player's own, never the client's

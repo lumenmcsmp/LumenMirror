@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+- New `panelConnection` option, **off by default** (also for existing configs). Off: using the mirror goes straight to the respawn point (vanilla logic, no anchor charge used, world spawn with a warning when the bed or anchor is missing), with the usual cooldown, cost and combat rules; saved places, the local file, saving and the Place Marker are disabled.
+- New operator commands `/lumenmirror reload` and `/lumenmirror panel [on|off]`.
+- Fixed: a `lumenmirror.json` that could not be read was overwritten with the defaults.
+- The panel mod was renamed: now `lumenmc-server` 1.12.0 or newer (API `dev.lumenmc.server.api.LumenMCPlacesApi`).
+- The mirror's tooltip is now "Right-click to travel".
+
 ## 0.3.2
 - Fixed: the Magic Mirror and the Place Marker were consumed as vanilla compass / echo shard (map, recovery compass, grid repair of two mirrors), by hand or in a crafter. No recipe matches while one of them is in the grid (server mixin `RecipeManagerMixin`). The mirror's own recipe and the anvil repair are unchanged.
 - Fixed: a cartographer could take the mirror as the compass of a trade. Trade costs that do not ask for components no longer accept the mirror or the marker (`ItemCostMixin`).

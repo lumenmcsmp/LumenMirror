@@ -91,6 +91,7 @@ public final class MarkerService {
         String lang = lang(p);
         Config cfg = Config.INSTANCE;
         if (!cfg.enabled || !cfg.placeMarkerEnabled) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.off"));
+        if (!cfg.panelConnection) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.panel_off"));
         if (!SaveService.isAdmin(p)) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.not_admin"));
         if (!SaveBackends.available()) return new Begin(-1, Lang.tr(lang, SaveResult.UNAVAILABLE.langKey(), ""));
         ServerLevel level = (ServerLevel) p.level();
@@ -132,6 +133,7 @@ public final class MarkerService {
         if (hand == null) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.need_item")));
         Config cfg = Config.INSTANCE;
         if (!cfg.enabled || !cfg.placeMarkerEnabled) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.off")));
+        if (!cfg.panelConnection) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.panel_off")));
         if (!SaveService.isAdmin(p)) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.not_admin")));
         SaveValidator.Checked c = SaveValidator.check(name, category, note);
         if (!c.ok()) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, c.error())));

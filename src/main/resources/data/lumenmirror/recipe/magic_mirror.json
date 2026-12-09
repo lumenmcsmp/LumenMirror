@@ -25,7 +25,7 @@
       "minecraft:lore": [
         {
           "translate": "lumenmirror.tooltip.use",
-          "fallback": "Right-click to pick a place and travel there",
+          "fallback": "Right-click to travel",
           "color": "gray",
           "italic": false
         }

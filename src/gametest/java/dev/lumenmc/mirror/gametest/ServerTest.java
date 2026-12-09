@@ -103,6 +103,8 @@ public class ServerTest implements ModInitializer {
                 net.minecraft.server.network.CommonListenerCookie.createInitial(p.getGameProfile(), false));
         MirrorService.useCooldowns(new Cooldowns(Files.createTempDirectory("lumenmirror-test").resolve("cooldowns.json")));
         Config cfg = Config.INSTANCE;
+        check(!cfg.panelConnection, "panel connection is off by default");
+        cfg.panelConnection = true;
         cfg.cooldownSeconds = 0;
         cfg.combatSeconds = 0;
         for (int c : new int[]{0, 2, 3, 6}) server.overworld().getChunk(c, c);
@@ -286,6 +288,8 @@ public class ServerTest implements ModInitializer {
         noModTests(cfg);
         ingredientTests();
         saveTests(cfg);
+        homeTests(cfg);
+        commandTests();
     }
 
     // ---- 0.3.0: nothing registered, vanilla items, chat fallback ---------------------------------------------
@@ -697,5 +701,192 @@ public class ServerTest implements ModInitializer {
         }
         MarkerService.store().remove("Not A Dimension!", 0, 0, 0);
         SaveBackends.use(null);
+    }
+
+    // ---- 0.4.0: panel connection off -----------------------------------------------------------------------
+
+    private net.minecraft.server.level.ServerLevel movedTo;
+    private net.minecraft.world.phys.Vec3 movedPos;
+
+    private MirrorService.HomeTrip home() throws Exception {
+        MirrorService.cooldowns().clear(p.getUUID());
+        movedTo = null;
+        movedPos = null;
+        return MirrorService.teleportHome(p);
+    }
+
+    private void respawnAt(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, BlockPos pos) {
+        p.setRespawnPosition(new ServerPlayer.RespawnConfig(net.minecraft.world.level.storage.LevelData.RespawnData.of(dim, pos, 0f, 0f), false), false);
+    }
+
+    private boolean atWorldSpawn() {
+        var spawn = server.overworld().getRespawnData().pos();
+        return movedTo == server.overworld() && Math.abs(movedPos.x - spawn.getX()) < 32 && Math.abs(movedPos.z - spawn.getZ()) < 32;
+    }
+
+    private boolean near(BlockPos pos) {
+        return movedPos != null && movedPos.distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(pos)) < 3.5;
+    }
+
+    private void homeTests(Config cfg) throws Exception {
+        cfg.panelConnection = false;
+        int[] asked = {0};
+        PlaceProviders.clearExternal();
+        PlaceProviders.register(new PlaceProvider() {
+            public List<Place> list() {
+                asked[0]++;
+                return places;
+            }
+
+            public Optional<Place> get(String id) {
+                asked[0]++;
+                return places.stream().filter(x -> x.id().equals(id)).findFirst();
+            }
+        });
+        reset();
+        giveMirror(0);
+        check(go("home") == Gate.Result.NO_PLACE && mirror().getDamageValue() == 0, "off: a place trip is refused and charges nothing");
+        check(MirrorService.denial(p, Gate.Result.NO_PLACE, "home").contains("respawn point"), "off: the refusal says why");
+        check(MirrorService.buildOpen(p).entries().isEmpty(), "off: the list is empty");
+
+        MirrorService.Teleporter real = MirrorService.teleporter;
+        MirrorService.teleporter = (pl, lvl, x, y, z) -> {
+            movedTo = lvl;
+            movedPos = new net.minecraft.world.phys.Vec3(x, y, z);
+            return true;
+        };
+        var level = server.overworld();
+
+        // no respawn point: world spawn, with a warning
+        p.setRespawnPosition(null, false);
+        var t = home();
+        check(t.result() == Gate.Result.OK && t.fallback() && t.message().contains("world spawn") && atWorldSpawn(),
+                "no respawn point: world spawn with a warning (" + t + " " + movedPos + ")");
+        check(mirror().getDamageValue() == 1 && MirrorService.cooldowns().last(p.getUUID()) >= 0, "direct trip costs durability and starts the cooldown");
+
+        // bed
+        BlockPos head = new BlockPos(48, gy, 48);
+        var bed = Blocks.BED.white().defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH);
+        level.setBlock(head.north(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 18);
+        level.setBlock(head, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 18);
+        respawnAt(net.minecraft.world.level.Level.OVERWORLD, head);
+        giveMirror(0);
+        t = home();
+        check(t.result() == Gate.Result.OK && !t.fallback() && movedTo == level && near(head), "bed: lands next to it (" + t + " " + movedPos + ")");
+
+        // blocked bed: world spawn
+        List<BlockPos> walls = new ArrayList<>();
+        for (BlockPos b : BlockPos.betweenClosed(head.offset(-3, 0, -4), head.offset(3, 2, 3))) {
+            if (level.getBlockState(b).isAir()) {
+                walls.add(b.immutable());
+                level.setBlock(b, Blocks.STONE.defaultBlockState(), 18);
+            }
+        }
+        t = home();
+        check(t.result() == Gate.Result.OK && t.fallback() && t.message().contains("blocked") && atWorldSpawn(), "blocked bed: world spawn with a warning (" + t + " " + movedPos + ")");
+        walls.forEach(b -> level.setBlock(b, Blocks.AIR.defaultBlockState(), 18));
+
+        // missing bed: world spawn, the saved respawn point is left alone
+        level.setBlock(head, Blocks.AIR.defaultBlockState(), 18);
+        level.setBlock(head.north(), Blocks.AIR.defaultBlockState(), 18);
+        t = home();
+        check(t.result() == Gate.Result.OK && t.fallback() && atWorldSpawn() && p.getRespawnConfig() != null, "missing bed: world spawn, respawn point kept");
+
+        // respawn anchor in the nether: other dimension cost, no charge used
+        var nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos anchor = new BlockPos(8, 70, 8);
+        for (BlockPos b : BlockPos.betweenClosed(anchor.offset(-2, -1, -2), anchor.offset(2, 3, 2))) {
+            nether.setBlock(b, (b.getY() < anchor.getY() ? Blocks.OBSIDIAN : Blocks.AIR).defaultBlockState(), 18);
+        }
+        var charged = Blocks.RESPAWN_ANCHOR.defaultBlockState().setValue(net.minecraft.world.level.block.RespawnAnchorBlock.CHARGE, 2);
+        nether.setBlock(anchor, charged, 18);
+        respawnAt(net.minecraft.world.level.Level.NETHER, anchor);
+        giveMirror(0);
+        t = home();
+        check(t.result() == Gate.Result.OK && !t.fallback() && movedTo == nether && near(anchor), "anchor: lands next to it in the nether (" + t + " " + movedPos + ")");
+        check(nether.getBlockState(anchor).getValue(net.minecraft.world.level.block.RespawnAnchorBlock.CHARGE) == 2, "anchor: no charge used");
+        check(mirror().getDamageValue() == 3, "anchor: cross-dimension durability cost");
+        cfg.allowCrossDimension = false;
+        t = home();
+        check(t.result() == Gate.Result.DIMENSION && movedTo == null && mirror().getDamageValue() == 3, "off: cross-dimension rule applies");
+        cfg.allowCrossDimension = true;
+        giveMirror(MirrorItems.DURABILITY - 3);
+        t = home();
+        check(t.result() == Gate.Result.NO_COST && movedTo == null && mirror().getDamageValue() == MirrorItems.DURABILITY - 3, "off: not enough durability refused");
+        nether.setBlock(anchor, charged.setValue(net.minecraft.world.level.block.RespawnAnchorBlock.CHARGE, 0), 18);
+        giveMirror(0);
+        t = home();
+        check(t.result() == Gate.Result.OK && t.fallback() && movedTo == level, "empty anchor: world spawn");
+
+        // the other rules
+        giveMirror(0);
+        cfg.cooldownSeconds = 30;
+        check(home().result() == Gate.Result.OK && MirrorService.teleportHome(p).result() == Gate.Result.COOLDOWN && mirror().getDamageValue() == 1, "off: cooldown applies");
+        cfg.cooldownSeconds = 0;
+        cfg.combatSeconds = 10;
+        p.setLastHurtMob(net.minecraft.world.entity.EntityTypes.COW.create(level, EntitySpawnReason.COMMAND));
+        check(home().result() == Gate.Result.COMBAT, "off: combat applies");
+        p.tickCount += 400;
+        cfg.combatSeconds = 0;
+        giveMirror(MirrorItems.DURABILITY);
+        check(home().result() == Gate.Result.BROKEN, "off: broken mirror refused");
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        check(home().result() == Gate.Result.NO_ITEM, "off: needs the mirror");
+
+        // using the item goes straight there
+        MirrorService.forget(p.getUUID());
+        MirrorService.cooldowns().clear(p.getUUID());
+        giveMirror(0);
+        movedTo = null;
+        dev.lumenmc.mirror.ItemUse.useItem(p, level, InteractionHand.MAIN_HAND);
+        check(movedTo != null && mirror().getDamageValue() == 1, "off: right click teleports directly");
+        MirrorService.teleporter = real;
+
+        // nothing saved: no button, no save, marker refused and kept
+        FakeBackend fake = new FakeBackend();
+        SaveBackends.use(fake);
+        var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
+        server.getPlayerList().op(nameAndId);
+        giveMirror(0);
+        Outcome o = save("Casa", "base", null);
+        check(!SaveService.canEdit(p) && !o.ok() && o.message().contains("panel connection") && fake.calls.isEmpty(), "off: saving refused with a clear message");
+        p.getInventory().clearContent();
+        p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMarker(2));
+        BlockPos ground = new BlockPos(5, gy - 1, 5);
+        var begin = MarkerService.begin(p, ground, Direction.UP, false);
+        check(!begin.ok() && begin.error().contains("panel connection") && markerItems() == 2 && level.getBlockState(ground.above()).isAir(), "off: marker refused, nothing consumed");
+        cfg.panelConnection = true;
+        begin = MarkerService.begin(p, ground, Direction.UP, false);
+        cfg.panelConnection = false;
+        o = MarkerService.confirm(p, "Casa", "base", null, begin.nonce()).get();
+        check(!o.ok() && markerItems() == 2 && level.getBlockState(ground.above()).isAir() && fake.calls.isEmpty(), "turned off while the dialog was open: nothing placed or consumed");
+        check(asked[0] == 0, "off: the place provider is never asked (" + asked[0] + ")");
+        server.getPlayerList().deop(nameAndId);
+        p.getInventory().clearContent();
+        SaveBackends.use(null);
+    }
+
+    private int command(String line) {
+        try {
+            return server.getCommands().getDispatcher().execute(line, p.createCommandSourceStack());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return -1;
+        }
+    }
+
+    private void commandTests() throws Exception {
+        var path = Config.path();
+        var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
+        server.getPlayerList().deop(nameAndId);
+        check(command("lumenmirror panel on") == -1 && command("lumenmirror reload") == -1, "panel / reload are refused to a non-operator");
+        server.getPlayerList().op(nameAndId);
+        check(command("lumenmirror panel on") == 1 && Config.INSTANCE.panelConnection && Files.readString(path).contains("\"panelConnection\": true"), "/lumenmirror panel on is applied and saved");
+        check(command("lumenmirror panel off") == 1 && !Config.INSTANCE.panelConnection, "/lumenmirror panel off");
+        Files.writeString(path, "{\"panelConnection\": true, \"cooldownSeconds\": 7}");
+        check(command("lumenmirror reload") == 1 && Config.INSTANCE.panelConnection && Config.INSTANCE.cooldownSeconds == 7, "/lumenmirror reload reads the file");
+        Files.writeString(path, "{broken");
+        check(command("lumenmirror reload") == 0 && command("lumenmirror panel off") == 0 && Config.INSTANCE.panelConnection
+                && Files.readString(path).equals("{broken"), "broken config: nothing changes and the file is not overwritten");
+        server.getPlayerList().deop(nameAndId);
     }
 }

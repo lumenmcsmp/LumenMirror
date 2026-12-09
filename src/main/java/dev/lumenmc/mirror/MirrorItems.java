@@ -42,7 +42,7 @@ public final class MirrorItems {
     /** English text used by clients that do not have the mod (and so no translation for our keys). Must match en_us.json. */
     public static final String MIRROR_NAME = "Magic Mirror";
     public static final String MARKER_NAME = "Place Marker";
-    public static final String MIRROR_LORE = "Right-click to pick a place and travel there";
+    public static final String MIRROR_LORE = "Right-click to travel";
     public static final String MARKER_LORE = "Operators only: place it to save that spot as a place in the panel";
 
     private MirrorItems() {}
