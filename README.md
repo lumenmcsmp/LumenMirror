@@ -46,8 +46,9 @@ Change it by editing the file and running `/lumenmirror reload`, or with `/lumen
 | cooldownSeconds | 30 | wait between trips (0 = none) |
 | combatSeconds | 10 | refuse this long after a fight (0 = never) |
 | safeSearchRadius | 3 | blocks searched for safe ground |
-| saveButtonEnabled | true | show "Save this place" to operators |
-| placeMarkerEnabled | true | operators can use the Place Marker item |
+| savingOpsOnly | false | only operators may save places and handle markers |
+| saveButtonEnabled | true | show "Save this place" in the list |
+| placeMarkerEnabled | true | the Place Marker item can be used |
 
 ## Places
 The mirror lists places from a **place provider**:
@@ -70,12 +71,14 @@ public record Place(String id, String name, String category, String dimension, d
 - Register with the `lumenmirror-places` entrypoint in `fabric.mod.json` (`"lumenmirror-places": ["your.pkg.YourProvider"]`, public no-arg constructor) or `PlaceProviders.register(provider)` at init.
 - The **LumenMC Server** mod ships that adapter: with it installed, the list shows the panel's places.
 
-## Saving places (operators)
-Needs the **LumenMC Server** mod (`lumenmc-server`, 1.12.0 or newer) with its panel writes configured (`config/lumenmc-server/panel.json`). Without it the button and the marker are hidden or refuse. LumenMirror never talks to the panel itself, only to that mod's Java API, through one isolated adapter class (`LumenMcBackend`) behind the `SavePlaceBackend` interface.
+## Saving places
+Needs the panel connection on and the **LumenMC Server** mod (`lumenmc-server`, 1.12.0 or newer) with its panel writes configured (`config/lumenmc-server/panel.json`). Without them the button is hidden and the marker refuses. LumenMirror never talks to the panel itself, only to that mod's Java API, through one isolated adapter class (`LumenMcBackend`) behind the `SavePlaceBackend` interface.
 
-- **Save this place** button in the mirror screen, visible only to operators (permission level 2). It opens a dialog (name, category base/otro, note). The server checks again that you are an operator, holding a mirror, validates the text (name 1-64, note up to 300), takes **your own** dimension and block position (Overworld or Nether only) and asks the panel to save it with source `game`. The answer (saved, name taken, panel full, rate limited, panel unreachable, not configured...) shows in your language, and the list refreshes. Limit: 10 saves per hour per player (LumenMC's own limit).
-- **Place Marker** item (an echo shard with custom data; operators get it with `/lumenmirror give marker`; it needs the mod on the client for its dialog). An operator right-clicks a block with it, a dialog asks for name and category, and the server places a marker and saves a place with source `block`. The place is saved standing on top of the marker and its reference is the block position, so placing a marker at the same spot again updates the same place instead of creating a duplicate.
-- Breaking a marker: only operators can. The lodestone and the local marker are removed and the item is given back, but the **place stays in the panel** (the game has no way to delete places): delete it there. If a marker's block is destroyed some other way (explosion, piston), the marker is forgotten within a few seconds, and the place also stays.
+**Any player can create places.** Changing an existing one from the game is still operator only. Set `savingOpsOnly` to `true` to restrict saving and markers to operators (permission level 2).
+
+- **Save this place** button in the mirror screen. It opens a dialog (name, category base/otro, note). The server checks that you may save and hold a mirror, validates the text (name 1-64, note up to 300), takes **your own** dimension and block position (Overworld or Nether only) and asks the panel to save it with source `game`. The answer (saved, name taken, panel full, rate limited, panel unreachable, not configured...) shows in your language, and the list refreshes. Limit: 10 saves per hour per player (LumenMC's own limit).
+- **Place Marker** item (an echo shard with custom data; it has no recipe, operators hand it out with `/lumenmirror give marker`; it needs the mod on the client for its dialog). Right-click a block with it, a dialog asks for name and category, and the server places a marker (not in adventure mode or under spawn protection) and saves a place with source `block`. The place is saved standing on top of the marker and its reference is the block position, so placing a marker at the same spot again refers to the same place: with different data only an operator can change it, anyone else is told so and keeps the item.
+- Breaking a marker: operators, and whoever placed it. The lodestone and the local marker are removed and the item is given back, but the **place stays in the panel** (the game has no way to delete places): delete it there. If a marker's block is destroyed some other way (explosion, piston), the marker is forgotten within a few seconds, and the place also stays.
 
 ### Why the marker is a vanilla lodestone
 The marker is a normal item that places a vanilla **lodestone**; the world's marker list (`world/lumenmirror/markers.json`) is what makes that lodestone a marker. No custom block is registered, so the placed block looks and loads like any lodestone for every client and nothing breaks in a world. Trade-offs: lodestones placed by hand are never markers, and a marker looks like a lodestone (a compass can be linked to it, by design of the vanilla block). Waystones were not used, as decided.
@@ -88,7 +91,7 @@ LumenMirror registers **nothing**: no items, blocks, entities, menus or data com
 - The server recognises them by `custom_data` only; a plain compass or echo shard does nothing. The recipe (data pack, `data/lumenmirror/recipe/magic_mirror.json`) builds the same stack through `result.components`; a test checks it equals the one the mod creates.
 - Look: clients **with** the mod get a custom model (the resource pack overrides `minecraft:item/compass` and `echo_shard` and switches on `custom_model_data`, keeping the vanilla compass as fallback and a different texture when the mirror is broken). Clients **without** it see a normal compass / echo shard named "Magic Mirror" / "Place Marker" (English text; the name carries its own fallback).
 - Using the mirror: with the mod on the client (channel `open_v2` declared) the screen opens. Without it, the server prints a **numbered chat list** of the reachable places; each is a click (`run_command`) on an internal command, `/lumenmirror go <id>`. That command is not advertised, needs permission level 0, and goes through exactly the same checks as the screen (mirror in hand, place marked for the mirror, cooldown, cost, combat, vehicle, safe landing, rate limit). Blocked places are listed in grey with the reason. At most 40 places are shown. Chat messages are in English or Spanish by the player's language.
-- The Place Marker's name/category dialog needs the mod on the operator's client (operators without it get a message).
+- The Place Marker's name/category dialog needs the mod on the player's client (players without it get a message).
 - The vanilla compass no longer links to a lodestone when it is the mirror: right-clicking a lodestone with the mirror opens the mirror.
 - Operators: `/lumenmirror give mirror|marker [player]`.
 - Neither item is ever used up as the vanilla one: no recipe gives a result while one is in the grid (crafting table, 2x2 grid, crafter), and villagers do not take them as a compass or echo shard in a trade.

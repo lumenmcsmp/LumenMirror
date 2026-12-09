@@ -42,7 +42,7 @@
   "lumenmirror.denied.rate_limit": "Slow down",
   "lumenmirror.denied.failed": "The trip failed, nothing was charged",
   "item.lumenmirror.place_marker": "Place Marker",
-  "lumenmirror.tooltip.marker": "Operators only: place it to save that spot as a place in the panel",
+  "lumenmirror.tooltip.marker": "Place it to save that spot as a place in the panel",
   "lumenmirror.screen.save": "Save this place",
   "lumenmirror.dialog.save_title": "Save this place",
   "lumenmirror.dialog.marker_title": "Place marker",
@@ -58,7 +58,7 @@
   "lumenmirror.save.result.ok": "Place \"%1$s\" updated",
   "lumenmirror.save.result.created": "Place \"%1$s\" saved",
   "lumenmirror.save.result.not_admin": "Only operators can save places",
-  "lumenmirror.save.result.admin_required": "The panel did not accept the server's admin token",
+  "lumenmirror.save.result.admin_required": "The panel did not allow it: the server's token lacks permission",
   "lumenmirror.save.result.name_taken": "A place named \"%1$s\" already exists",
   "lumenmirror.save.result.limit": "The panel is full: no more places fit",
   "lumenmirror.save.result.rate_limited": "Too many places saved this hour, try later",
@@ -72,7 +72,7 @@
   "lumenmirror.marker.expired": "The placement expired, use the marker again",
   "lumenmirror.marker.need_item": "Hold the Place Marker in your hand",
   "lumenmirror.marker.placed": "Marker \"%1$s\" placed and saved",
-  "lumenmirror.marker.protected": "This is a place marker: only operators can remove it",
+  "lumenmirror.marker.protected": "This is someone else's place marker: only they or an operator can remove it",
   "lumenmirror.marker.removed": "Marker \"%1$s\" removed. The place stays in the panel: delete it there if you do not want it",
   "lumenmirror.chat.header": "Magic Mirror: click a place to travel there",
   "lumenmirror.chat.click": "Click to travel here",
@@ -86,5 +86,6 @@
   "lumenmirror.command.reloaded": "LumenMirror config reloaded",
   "lumenmirror.command.panel_on": "LumenMirror panel connection: ON",
   "lumenmirror.command.panel_off": "LumenMirror panel connection: OFF (the mirror goes to the respawn point)",
-  "lumenmirror.command.bad_config": "config/lumenmirror.json cannot be read or written: nothing changed (see the log)"
+  "lumenmirror.command.bad_config": "config/lumenmirror.json cannot be read or written: nothing changed (see the log)",
+  "lumenmirror.save.exists_admin_required": "There is already a saved place for this marker spot with other data: only an operator can change it"
 }

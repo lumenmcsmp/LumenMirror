@@ -2,6 +2,9 @@
 
 ## 0.4.0
 - New `panelConnection` option, **off by default** (also for existing configs). Off: using the mirror goes straight to the respawn point (vanilla logic, no anchor charge used, world spawn with a warning when the bed or anchor is missing), with the usual cooldown, cost and combat rules; saved places, the local file, saving and the Place Marker are disabled.
+- Any player can create places from the game (button and Place Marker); changing an existing one stays operator only. New `savingOpsOnly` option (off) restores the old restriction.
+- Whoever placed a marker can remove it. A non-operator reusing a marker spot with other data gets a clear message.
+- The marker respects adventure mode and spawn protection; removing a marker while its save is still in flight no longer returns the item twice, and a refund for a player who left or died is dropped at the spot.
 - New operator commands `/lumenmirror reload` and `/lumenmirror panel [on|off]`.
 - Fixed: a `lumenmirror.json` that could not be read was overwritten with the defaults.
 - The panel mod was renamed: now `lumenmc-server` 1.12.0 or newer (API `dev.lumenmc.server.api.LumenMCPlacesApi`).

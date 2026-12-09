@@ -28,7 +28,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Place markers: a vanilla lodestone that the world's {@link MarkerStore} knows is a marker. No custom block is registered, so the block
- * looks and loads like any lodestone on every client. Placing it (operators only) saves a place in the panel with source "block"; the
+ * looks and loads like any lodestone on every client. Placing it (any player, or operators only with {@code savingOpsOnly}) saves a place in the panel with source "block"; the
  * place reference is the block position, so placing again at the same spot updates the same place. Breaking it removes only the local
  * marker: the game has no way to delete a place, the panel keeps it.
  */
@@ -79,6 +79,11 @@ public final class MarkerService {
                 && level.isUnobstructed(BLOCK.defaultBlockState(), pos, CollisionContext.empty());
     }
 
+    /** Not in adventure mode, not under spawn protection: the lodestone is set by us, so vanilla does not check this. */
+    private static boolean mayBuildAt(ServerPlayer p, ServerLevel level, BlockPos pos) {
+        return p.mayBuild() && level.mayInteract(p, pos);
+    }
+
     /** Right click with the marker item on a block. Returns the pending nonce, or an error text (nonce is -1). */
     public record Begin(long nonce, String error) {
         public boolean ok() {
@@ -92,13 +97,13 @@ public final class MarkerService {
         Config cfg = Config.INSTANCE;
         if (!cfg.enabled || !cfg.placeMarkerEnabled) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.off"));
         if (!cfg.panelConnection) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.panel_off"));
-        if (!SaveService.isAdmin(p)) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.not_admin"));
+        if (!SaveService.maySave(p)) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.not_admin"));
         if (!SaveBackends.available()) return new Begin(-1, Lang.tr(lang, SaveResult.UNAVAILABLE.langKey(), ""));
         ServerLevel level = (ServerLevel) p.level();
         String dim = level.dimension().identifier().toString();
         if (!SaveValidator.dimensionAllowed(dim)) return new Begin(-1, Lang.tr(lang, "lumenmirror.save.bad_dimension"));
         BlockPos target = level.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(face);
-        if (!placeable(level, target)) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.blocked"));
+        if (!mayBuildAt(p, level, target) || !placeable(level, target)) return new Begin(-1, Lang.tr(lang, "lumenmirror.marker.blocked"));
         if (sendDialog && !ServerPlayNetworking.canSend(p, OpenMarkerPayload.TYPE)) {
             return new Begin(-1, Lang.tr(lang, "lumenmirror.no_client"));
         }
@@ -134,12 +139,12 @@ public final class MarkerService {
         Config cfg = Config.INSTANCE;
         if (!cfg.enabled || !cfg.placeMarkerEnabled) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.off")));
         if (!cfg.panelConnection) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.panel_off")));
-        if (!SaveService.isAdmin(p)) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.not_admin")));
+        if (!SaveService.maySave(p)) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.not_admin")));
         SaveValidator.Checked c = SaveValidator.check(name, category, note);
         if (!c.ok()) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, c.error())));
         if (!SaveBackends.available()) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, SaveResult.UNAVAILABLE.langKey(), "")));
         BlockPos pos = pend.pos;
-        if (!placeable(level, pos)) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.blocked")));
+        if (!mayBuildAt(p, level, pos) || !placeable(level, pos)) return CompletableFuture.completedFuture(Outcome.fail(Lang.tr(lang, "lumenmirror.marker.blocked")));
 
         level.setBlock(pos, BLOCK.defaultBlockState(), 3);
         MarkerStore.Marker m = new MarkerStore.Marker(pend.dimension, pos.getX(), pos.getY(), pos.getZ(), c.name(), c.category(),
@@ -152,25 +157,32 @@ public final class MarkerService {
         CompletableFuture<Outcome> saved = SaveService.submit(p, c.name(), c.category(), c.note(), pend.dimension, pos.above(), "block", m.placeRef());
         return saved.thenApply(o -> {
             if (o.ok()) return new Outcome(true, Lang.tr(lang, "lumenmirror.marker.placed", c.name()), o.result());
-            undo(level, pos, m);
-            if (consumed) giveBack(p);
+            // only if the marker is still there: breaking it while the panel was answering already gave the item back
+            if (undo(level, pos, m) && consumed) giveBack(p, level, pos);
             return o;
         });
     }
 
-    private static void undo(ServerLevel level, BlockPos pos, MarkerStore.Marker m) {
+    private static boolean undo(ServerLevel level, BlockPos pos, MarkerStore.Marker m) {
+        if (!m.equals(store.get(m.dimension(), m.x(), m.y(), m.z()))) return false;
         store.remove(m.dimension(), m.x(), m.y(), m.z());
         if (level.getBlockState(pos).is(BLOCK)) level.removeBlock(pos, false);
+        return true;
     }
 
-    private static void giveBack(ServerPlayer p) {
+    private static void giveBack(ServerPlayer p, ServerLevel level, BlockPos pos) {
         ItemStack stack = MirrorItems.createMarker(1);
-        p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+        // a player who left or respawned meanwhile is a dead object: its inventory is not saved any more, so drop the item at the spot
+        if (p.hasDisconnected() || p.isRemoved() || !p.isAlive()) {
+            net.minecraft.world.level.block.Block.popResource(level, pos, stack);
+        } else {
+            p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
     }
 
     /**
-     * An operator (or anyone) breaks a lodestone. If it is a marker the vanilla break is cancelled: non-operators are refused; for an
-     * operator the block and the local marker are removed here, with no drop, and the item is given back. Returns false to cancel.
+     * Someone breaks a lodestone. If it is a marker the vanilla break is cancelled. Operators, and whoever placed it (unless
+     * {@code savingOpsOnly}), remove the block and the local marker here, with no drop, and get the item back. Returns false to cancel.
      */
     public static boolean onBreak(ServerPlayer p, ServerLevel level, BlockPos pos, BlockState state) {
         if (store == null || !state.is(BLOCK)) return true;
@@ -178,13 +190,14 @@ public final class MarkerService {
         MarkerStore.Marker m = store.get(dim, pos.getX(), pos.getY(), pos.getZ());
         if (m == null) return true;
         String lang = lang(p);
-        if (!SaveService.isAdmin(p)) {
+        boolean own = !Config.INSTANCE.savingOpsOnly && p.getUUID().toString().equals(m.ownerUuid());
+        if (!own && !SaveService.isAdmin(p)) {
             tell(p, Lang.tr(lang, "lumenmirror.marker.protected"));
             return false;
         }
         store.remove(dim, pos.getX(), pos.getY(), pos.getZ());
         level.removeBlock(pos, false);
-        if (!p.isCreative()) giveBack(p);
+        if (!p.isCreative()) giveBack(p, level, pos);
         tell(p, Lang.tr(lang, "lumenmirror.marker.removed", m.name()));
         LumenMirror.LOGGER.info("{} removed the place marker '{}' at {} {}; the place stays in the panel", p.getGameProfile().name(), m.name(), dim, pos.toShortString());
         return false;

@@ -52,9 +52,11 @@ public final class Config {
     public int combatSeconds = 10;
     /** Blocks around the saved spot searched for safe ground. */
     public int safeSearchRadius = 3;
-    /** Show "Save this place" in the mirror screen to operators (needs the LumenMC Server mod with writes configured). */
+    /** Only operators (level 2) may save places and place or remove markers. Off: any player may. Changing a saved place stays operator only. */
+    public boolean savingOpsOnly = false;
+    /** Show "Save this place" in the mirror screen (needs the LumenMC Server mod with writes configured). */
     public boolean saveButtonEnabled = true;
-    /** Allow operators to place and name the Place Marker item (needs the LumenMC Server mod with writes configured). */
+    /** Allow placing and naming the Place Marker item (needs the LumenMC Server mod with writes configured). */
     public boolean placeMarkerEnabled = true;
 
     public CostMode mode() {

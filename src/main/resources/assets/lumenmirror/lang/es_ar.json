@@ -42,7 +42,7 @@
   "lumenmirror.denied.rate_limit": "Más despacio",
   "lumenmirror.denied.failed": "El viaje falló, no se cobró nada",
   "item.lumenmirror.place_marker": "Marcador de lugar",
-  "lumenmirror.tooltip.marker": "Solo operadores: colocalo para guardar ese punto como lugar en el panel",
+  "lumenmirror.tooltip.marker": "Colocalo para guardar ese punto como lugar en el panel",
   "lumenmirror.screen.save": "Guardar este lugar",
   "lumenmirror.dialog.save_title": "Guardar este lugar",
   "lumenmirror.dialog.marker_title": "Marcador de lugar",
@@ -58,7 +58,7 @@
   "lumenmirror.save.result.ok": "Lugar \"%1$s\" actualizado",
   "lumenmirror.save.result.created": "Lugar \"%1$s\" guardado",
   "lumenmirror.save.result.not_admin": "Solo los operadores pueden guardar lugares",
-  "lumenmirror.save.result.admin_required": "El panel no aceptó el token de admin del servidor",
+  "lumenmirror.save.result.admin_required": "El panel no lo permitió: al token del servidor le falta permiso",
   "lumenmirror.save.result.name_taken": "Ya existe un lugar llamado \"%1$s\"",
   "lumenmirror.save.result.limit": "El panel está lleno: no entran más lugares",
   "lumenmirror.save.result.rate_limited": "Guardaste demasiados lugares esta hora, probá más tarde",
@@ -72,7 +72,7 @@
   "lumenmirror.marker.expired": "La colocación venció, usá el marcador de nuevo",
   "lumenmirror.marker.need_item": "Tenés que tener el Marcador de lugar en la mano",
   "lumenmirror.marker.placed": "Marcador \"%1$s\" colocado y guardado",
-  "lumenmirror.marker.protected": "Es un marcador de lugar: solo los operadores pueden sacarlo",
+  "lumenmirror.marker.protected": "Es el marcador de lugar de otra persona: solo quien lo puso o un operador puede sacarlo",
   "lumenmirror.marker.removed": "Marcador \"%1$s\" quitado. El lugar sigue en el panel: borralo ahí si no lo querés",
   "lumenmirror.chat.header": "Espejo Mágico: hacé clic en un lugar para viajar",
   "lumenmirror.chat.click": "Clic para viajar acá",
@@ -86,5 +86,6 @@
   "lumenmirror.command.reloaded": "Config de LumenMirror recargada",
   "lumenmirror.command.panel_on": "LumenMirror, conexión con el panel: ACTIVADA",
   "lumenmirror.command.panel_off": "LumenMirror, conexión con el panel: DESACTIVADA (el espejo lleva al punto de reaparición)",
-  "lumenmirror.command.bad_config": "No se puede leer o escribir config/lumenmirror.json: no se cambió nada (mirá el log)"
+  "lumenmirror.command.bad_config": "No se puede leer o escribir config/lumenmirror.json: no se cambió nada (mirá el log)",
+  "lumenmirror.save.exists_admin_required": "Ya hay un lugar guardado en este punto del marcador con otros datos: solo un operador puede cambiarlo"
 }

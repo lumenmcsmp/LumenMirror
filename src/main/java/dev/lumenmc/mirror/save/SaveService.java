@@ -17,8 +17,8 @@ import java.util.concurrent.Executor;
 import java.util.function.Predicate;
 
 /**
- * "Save this place": the server side. The client sends only a name, a category and a note; who the player is, whether they are an
- * operator, where they stand and in which dimension are all decided here, every time.
+ * "Save this place": the server side. The client sends only a name, a category and a note; who the player is, whether they may save,
+ * where they stand and in which dimension are all decided here, every time.
  */
 public final class SaveService {
     /** Is this player an operator (permission level 2)? Replaceable in tests. */
@@ -35,10 +35,15 @@ public final class SaveService {
         return adminCheck.test(p);
     }
 
+    /** May this player save places and handle markers? Anyone, unless {@code savingOpsOnly}. */
+    public static boolean maySave(ServerPlayer p) {
+        return !Config.INSTANCE.savingOpsOnly || isAdmin(p);
+    }
+
     /** Should this player see the "Save this place" button? */
     public static boolean canEdit(ServerPlayer p) {
         Config c = Config.INSTANCE;
-        return c.enabled && c.panelConnection && c.saveButtonEnabled && SaveBackends.available() && isAdmin(p);
+        return c.enabled && c.panelConnection && c.saveButtonEnabled && SaveBackends.available() && maySave(p);
     }
 
     static String lang(ServerPlayer p) {
@@ -59,11 +64,11 @@ public final class SaveService {
         return submit(p, name, category, note, dim, pos, "game", null);
     }
 
-    /** Shared by the "here" flow and the marker block flow: admin, backend, validation, call, translate. */
+    /** Shared by the "here" flow and the marker block flow: permission, backend, validation, call, translate. */
     static CompletableFuture<Outcome> submit(ServerPlayer p, String name, String category, String note, String dim, BlockPos pos,
                                              String source, String sourceRef) {
         String lang = lang(p);
-        if (!isAdmin(p)) return done(Outcome.fail(Lang.tr(lang, SaveResult.NOT_ADMIN.langKey(), "")));
+        if (!maySave(p)) return done(Outcome.fail(Lang.tr(lang, SaveResult.NOT_ADMIN.langKey(), "")));
         SavePlaceBackend backend = SaveBackends.current();
         if (backend == null || !SaveBackends.available()) return done(Outcome.fail(Lang.tr(lang, SaveResult.UNAVAILABLE.langKey(), "")));
         SaveValidator.Checked c = SaveValidator.check(name, category, note);
@@ -78,6 +83,7 @@ public final class SaveService {
         }
         SaveRequest req = new SaveRequest(id, p.getGameProfile().name(), c.name(), c.category(), c.note(), dim,
                 pos.getX(), pos.getY(), pos.getZ(), source, sourceRef);
+        boolean admin = isAdmin(p);
         Executor onServer = hop.apply(p.level().getServer());
         CompletableFuture<Outcome> out = new CompletableFuture<>();
         CompletableFuture<SaveResult> call;
@@ -95,7 +101,10 @@ public final class SaveService {
             }
             SaveResult res = err != null || r == null ? SaveResult.UNAVAILABLE : r;
             if (err != null) LumenMirror.LOGGER.warn("Saving a place failed: {}", err.toString());
-            out.complete(new Outcome(res.success(), message(lang, res, c.name()), res));
+            // the panel only lets operators change an existing place: a repeated marker spot with other data comes back like this
+            String text = res == SaveResult.ADMIN_REQUIRED && sourceRef != null && !admin
+                    ? Lang.tr(lang, "lumenmirror.save.exists_admin_required") : message(lang, res, c.name());
+            out.complete(new Outcome(res.success(), text, res));
         }));
         return out;
     }

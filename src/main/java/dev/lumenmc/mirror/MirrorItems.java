@@ -43,7 +43,7 @@ public final class MirrorItems {
     public static final String MIRROR_NAME = "Magic Mirror";
     public static final String MARKER_NAME = "Place Marker";
     public static final String MIRROR_LORE = "Right-click to travel";
-    public static final String MARKER_LORE = "Operators only: place it to save that spot as a place in the panel";
+    public static final String MARKER_LORE = "Place it to save that spot as a place in the panel";
 
     private MirrorItems() {}
 

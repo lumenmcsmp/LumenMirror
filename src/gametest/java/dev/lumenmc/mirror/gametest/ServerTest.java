@@ -568,11 +568,17 @@ public class ServerTest implements ModInitializer {
         p.setPos(12.7, gy, -7.2);
         var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
 
-        // 15. not an operator: refused, the backend is never called, the button is hidden
+        // 15. any player may save; with savingOpsOnly a non-operator is refused, without calling the backend
         check(!SaveService.isAdmin(p), "test player is not an operator at first");
+        check(SaveService.canEdit(p), "non-operator gets the save button by default");
+        check(save("Mio", "base", null).ok() && fake.calls.size() == 1, "non-operator saves by default");
+        fake.calls.clear();
+        cfg.savingOpsOnly = true;
         check(!SaveService.canEdit(p), "non-operator does not get the save button");
         Outcome o = save("Casa", "base", "x");
         check(!o.ok() && fake.calls.isEmpty(), "non-operator save refused without calling the backend (" + o.message() + ")");
+
+        check(!MarkerService.begin(p, new BlockPos(5, gy - 1, 5), Direction.UP, false).ok(), "savingOpsOnly: a non-operator cannot start a marker");
 
         // 16. operator saves where they stand
         server.getPlayerList().op(nameAndId);
@@ -633,7 +639,7 @@ public class ServerTest implements ModInitializer {
         level.setBlock(spot, Blocks.AIR.defaultBlockState(), 3);
         p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMarker(2));
         server.getPlayerList().deop(nameAndId);
-        check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "non-operator cannot start a marker");
+        check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "savingOpsOnly: non-operator marker refused");
         server.getPlayerList().op(nameAndId);
         cfg.placeMarkerEnabled = false;
         check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "placeMarkerEnabled=false: refused");
@@ -675,7 +681,14 @@ public class ServerTest implements ModInitializer {
         server.getPlayerList().deop(nameAndId);
         boolean allowed = MarkerService.onBreak(p, level, spot, level.getBlockState(spot));
         check(!allowed && level.getBlockState(spot).is(Blocks.LODESTONE) && MarkerService.store().get("minecraft:overworld", 5, gy, 5) != null,
-                "non-operator cannot break a marker");
+                "savingOpsOnly: non-operator cannot break a marker");
+        cfg.savingOpsOnly = false;
+        var other = new MarkerStore.Marker("minecraft:overworld", 5, gy, 5, "Granja X", "otro", UUID.randomUUID().toString(), "Otro");
+        var mine = MarkerService.store().get("minecraft:overworld", 5, gy, 5);
+        MarkerService.store().put(other);
+        check(!MarkerService.onBreak(p, level, spot, level.getBlockState(spot)) && level.getBlockState(spot).is(Blocks.LODESTONE), "another player's marker stays");
+        MarkerService.store().put(mine);
+        cfg.savingOpsOnly = true;
         level.setBlock(new BlockPos(9, gy, 9), Blocks.LODESTONE.defaultBlockState(), 3);
         check(MarkerService.onBreak(p, level, new BlockPos(9, gy, 9), Blocks.LODESTONE.defaultBlockState()), "an ordinary lodestone breaks normally");
         server.getPlayerList().op(nameAndId);
@@ -700,7 +713,62 @@ public class ServerTest implements ModInitializer {
             check(false, "cleanup threw on an invalid dimension id: " + e);
         }
         MarkerService.store().remove("Not A Dimension!", 0, 0, 0);
+        anyPlayerMarkerTests(cfg, fake, ground, spot, nameAndId);
         SaveBackends.use(null);
+    }
+
+    /** 0.4.0: markers in the hands of a player who is not an operator. */
+    private void anyPlayerMarkerTests(Config cfg, FakeBackend fake, BlockPos ground, BlockPos spot,
+                                      net.minecraft.server.players.NameAndId nameAndId) throws Exception {
+        var level = server.overworld();
+        cfg.savingOpsOnly = false;
+        server.getPlayerList().deop(nameAndId);
+        p.getInventory().clearContent();
+        p.setItemInHand(InteractionHand.MAIN_HAND, MirrorItems.createMarker(2));
+        fake.calls.clear();
+
+        // the spot already has a place with other data: ADMIN_REQUIRED, said clearly, nothing lost
+        fake.answer = SaveResult.ADMIN_REQUIRED;
+        var begin = MarkerService.begin(p, ground, Direction.UP, false);
+        Outcome o = MarkerService.confirm(p, "Otra", "base", null, begin.nonce()).get();
+        check(!o.ok() && o.message().contains("only an operator can change it") && level.getBlockState(spot).isAir() && markerItems() == 2,
+                "non-operator ADMIN_REQUIRED: clear message, marker undone, item back (" + o.message() + ")");
+        o = save("Otra", "base", null);
+        check(!o.message().contains("marker spot"), "ADMIN_REQUIRED without a marker reference does not talk about markers");
+
+        // place and remove your own
+        fake.answer = SaveResult.CREATED;
+        begin = MarkerService.begin(p, ground, Direction.UP, false);
+        o = MarkerService.confirm(p, "Mia", "base", null, begin.nonce()).get();
+        check(o.ok() && level.getBlockState(spot).is(Blocks.LODESTONE) && markerItems() == 1, "non-operator places a marker");
+        MarkerService.onBreak(p, level, spot, level.getBlockState(spot));
+        check(level.getBlockState(spot).isAir() && markerItems() == 2, "and can remove their own");
+
+        // removed while the panel is still answering, then refused: the item comes back once, not twice
+        var slow = new CompletableFuture<SaveResult>();
+        SaveBackends.use(new SavePlaceBackend() {
+            public boolean available() {
+                return true;
+            }
+
+            public CompletableFuture<SaveResult> create(SaveRequest r) {
+                return slow;
+            }
+        });
+        begin = MarkerService.begin(p, ground, Direction.UP, false);
+        var pending = MarkerService.confirm(p, "Lenta", "base", null, begin.nonce());
+        MarkerService.onBreak(p, level, spot, level.getBlockState(spot));
+        slow.complete(SaveResult.NAME_TAKEN);
+        pending.get();
+        check(markerItems() == 2, "broken during the save: no duplicated marker (items " + markerItems() + ")");
+        SaveBackends.use(fake);
+
+        // spawn protection / adventure: no block set by the back door
+        p.getAbilities().mayBuild = false;
+        check(!MarkerService.begin(p, ground, Direction.UP, false).ok(), "a player who may not build cannot place a marker");
+        p.getAbilities().mayBuild = true;
+        p.getInventory().clearContent();
+        server.getPlayerList().op(nameAndId);
     }
 
     // ---- 0.4.0: panel connection off -----------------------------------------------------------------------
