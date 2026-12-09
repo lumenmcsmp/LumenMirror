@@ -4,7 +4,8 @@ import java.util.Set;
 
 /** Pure validation of what a player typed. The server runs it on every save, whatever the client already checked. */
 public final class SaveValidator {
-    public static final int NAME_MAX = 64;
+    /** The panel's limit (LumenMC places API), counted like it does: in Java chars, so an emoji counts as two. */
+    public static final int NAME_MAX = 60;
     public static final int NOTE_MAX = 300;
     public static final Set<String> CATEGORIES = Set.of("base", "otro");
     public static final Set<String> DIMENSIONS = Set.of("minecraft:overworld", "minecraft:the_nether");
@@ -23,7 +24,7 @@ public final class SaveValidator {
 
     public static Checked check(String name, String category, String note) {
         String n = name == null ? "" : name.strip();
-        if (n.isEmpty() || n.codePointCount(0, n.length()) > NAME_MAX || hasControl(n)) {
+        if (n.isEmpty() || n.length() > NAME_MAX || hasControl(n)) {
             return new Checked(null, null, null, "lumenmirror.save.bad_name");
         }
         String c = category == null ? "" : category.strip().toLowerCase(java.util.Locale.ROOT);

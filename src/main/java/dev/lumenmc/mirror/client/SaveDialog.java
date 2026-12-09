@@ -63,7 +63,7 @@ final class SaveDialog extends Modal {
         Column col = new Column(content, 4);
         Rect r = col.next(bh);
         name = new EditBox(font, r.x(), r.y(), r.w(), bh, Component.translatable("lumenmirror.dialog.name"));
-        name.setMaxLength(64);
+        name.setMaxLength(dev.lumenmc.mirror.save.SaveValidator.NAME_MAX);
         name.setHint(Component.translatable("lumenmirror.dialog.name"));
         name.setResponder(s -> refresh());
         addRenderableWidget(name);

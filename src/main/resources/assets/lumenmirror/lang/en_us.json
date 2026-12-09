@@ -51,7 +51,7 @@
   "lumenmirror.dialog.category": "Category: %1$s",
   "lumenmirror.save.off": "Saving places is turned off",
   "lumenmirror.save.busy": "Wait, the last save is still in progress",
-  "lumenmirror.save.bad_name": "The name must be 1 to 64 characters",
+  "lumenmirror.save.bad_name": "The name must be 1 to 60 characters",
   "lumenmirror.save.bad_note": "The note can have at most 300 characters",
   "lumenmirror.save.bad_category": "The category must be base or other",
   "lumenmirror.save.bad_dimension": "Places can only be saved in the Overworld or the Nether",

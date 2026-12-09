@@ -25,8 +25,11 @@ class SaveTest {
         assertEquals("lumenmirror.save.bad_name", SaveValidator.check("", "base", null).error());
         assertEquals("lumenmirror.save.bad_name", SaveValidator.check("   ", "base", null).error());
         assertEquals("lumenmirror.save.bad_name", SaveValidator.check(null, "base", null).error());
-        assertTrue(SaveValidator.check("a".repeat(64), "base", null).ok());
-        assertEquals("lumenmirror.save.bad_name", SaveValidator.check("a".repeat(65), "base", null).error());
+        assertTrue(SaveValidator.check("a".repeat(60), "base", null).ok());
+        assertEquals("lumenmirror.save.bad_name", SaveValidator.check("a".repeat(61), "base", null).error());
+        // the panel counts Java chars: 31 emojis are 62
+        assertTrue(SaveValidator.check("\uD83C\uDFE0".repeat(30), "base", null).ok());
+        assertEquals("lumenmirror.save.bad_name", SaveValidator.check("\uD83C\uDFE0".repeat(31), "base", null).error());
         assertEquals("lumenmirror.save.bad_name", SaveValidator.check("a\u0000b", "base", null).error());
     }
 

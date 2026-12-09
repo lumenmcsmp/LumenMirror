@@ -51,7 +51,7 @@
   "lumenmirror.dialog.category": "Categoría: %1$s",
   "lumenmirror.save.off": "Guardar lugares está desactivado",
   "lumenmirror.save.busy": "Esperá, el último guardado sigue en curso",
-  "lumenmirror.save.bad_name": "El nombre debe tener entre 1 y 64 caracteres",
+  "lumenmirror.save.bad_name": "El nombre debe tener entre 1 y 60 caracteres",
   "lumenmirror.save.bad_note": "La nota puede tener 300 caracteres como máximo",
   "lumenmirror.save.bad_category": "La categoría debe ser base u otro",
   "lumenmirror.save.bad_dimension": "Solo se pueden guardar lugares en el Overworld o el Nether",

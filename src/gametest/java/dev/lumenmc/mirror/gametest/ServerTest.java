@@ -594,7 +594,7 @@ public class ServerTest implements ModInitializer {
 
         // 17. validation: nothing reaches the backend
         int calls = fake.calls.size();
-        check(!save("", "base", null).ok() && !save("x".repeat(65), "base", null).ok(), "empty / too long name refused");
+        check(!save("", "base", null).ok() && !save("x".repeat(61), "base", null).ok(), "empty / too long name refused");
         check(!save("ok", "granja", null).ok() && !save("ok", null, null).ok(), "category other than base/otro refused");
         check(!save("ok", "base", "n".repeat(301)).ok(), "note over 300 refused");
         check(fake.calls.size() == calls, "invalid input never calls the backend");

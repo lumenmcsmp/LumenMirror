@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- Fixed: place names of 61 to 64 characters were accepted by the mirror and then refused by the panel. The limit is now 60, in the dialog and on the server.
+
 ## 0.4.0
 - New `panelConnection` option, **off by default** (also for existing configs). Off: using the mirror goes straight to the respawn point (vanilla logic, no anchor charge used, world spawn with a warning when the bed or anchor is missing), with the usual cooldown, cost and combat rules; saved places, the local file, saving and the Place Marker are disabled.
 - Any player can create places from the game (button and Place Marker); changing an existing one stays operator only. New `savingOpsOnly` option (off) restores the old restriction.
