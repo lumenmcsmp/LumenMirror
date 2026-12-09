@@ -23,6 +23,7 @@ Change it by editing the file and running `/lumenmirror reload`, or with `/lumen
 - A valid mirror is in a hand. The place id exists and is marked for the mirror. The client only sends the id: coordinates, dimension and cost always come from the server.
 - Not dead, not riding a vehicle, not in recent combat (10 s by default), cooldown over (30 s by default, saved in the world so a restart does not reset it).
 - The cost can be paid. Payment and move happen together: if the move fails or throws, the cost is given back and the cooldown does not start.
+- While waiting, the mirror shows the vanilla item cooldown bar (ordinary compasses are not affected). A trip plays the ender pearl teleport sound with portal particles at both ends.
 - A safe landing is found around the saved spot (solid floor, free feet and head, no lava, fire, cactus, magma...). Otherwise the trip is refused and nothing is charged.
 - Requests are rate limited and replayed ones are dropped.
 

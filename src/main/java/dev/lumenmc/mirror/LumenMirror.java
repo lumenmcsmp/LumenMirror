@@ -55,6 +55,8 @@ public final class LumenMirror implements ModInitializer {
                 context.server().execute(() -> MirrorService.handleRequest(context.player(), payload.placeId(), payload.nonce())));
         ServerLifecycleEvents.SERVER_STARTING.register(MirrorService::start);
         ServerLifecycleEvents.SERVER_STARTING.register(MarkerService::start);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> MirrorService.showCooldown(handler.getPlayer()));
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((old, player, alive) -> MirrorService.showCooldown(player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             MirrorService.forget(handler.getPlayer().getUUID());
             SaveNet.forget(handler.getPlayer().getUUID());

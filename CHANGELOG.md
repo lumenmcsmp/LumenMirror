@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- After a trip the mirror shows the cooldown bar of vanilla items (own group `lumenmirror:magic_mirror`, ordinary compasses are not affected), also after relogging or respawning. Existing mirrors get it.
+- Ender pearl teleport sound and portal particles where you leave and where you arrive.
+
 ## 0.4.1
 - Fixed: place names of 61 to 64 characters were accepted by the mirror and then refused by the panel. The limit is now 60, in the dialog and on the server.
 

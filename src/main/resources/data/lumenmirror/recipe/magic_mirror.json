@@ -37,6 +37,10 @@
       "minecraft:repairable": {
         "items": "#lumenmirror:repair_materials"
       },
+      "minecraft:use_cooldown": {
+        "seconds": 1.0,
+        "cooldown_group": "lumenmirror:magic_mirror"
+      },
       "minecraft:custom_model_data": {
         "strings": [
           "lumenmirror:magic_mirror"

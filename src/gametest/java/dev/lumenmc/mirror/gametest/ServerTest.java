@@ -146,6 +146,8 @@ public class ServerTest implements ModInitializer {
         check(mirror().getDamageValue() == 1, "one durability point used");
         check(MirrorService.cooldowns().last(p.getUUID()) >= 0, "cooldown started");
 
+        cooldownBarTests(cfg);
+
         // 3. bad ids and hidden places
         reset();
         giveMirror(0);
@@ -290,6 +292,42 @@ public class ServerTest implements ModInitializer {
         saveTests(cfg);
         homeTests(cfg);
         commandTests();
+    }
+
+    /** 0.5.0: the item cooldown bar, particles and sound. */
+    private void cooldownBarTests(Config cfg) throws Exception {
+        reset();
+        cfg.cooldownSeconds = 30;
+        ItemStack old = MirrorItems.createMirror();
+        old.remove(net.minecraft.core.component.DataComponents.USE_COOLDOWN); // a mirror from 0.4.x
+        p.setItemInHand(InteractionHand.MAIN_HAND, old);
+        ItemStack compass = new ItemStack(Items.COMPASS);
+        List<net.minecraft.world.phys.Vec3> shown = new ArrayList<>();
+        var real = MirrorService.effects;
+        MirrorService.effects = (level, at) -> {
+            real.accept(level, at);
+            shown.add(at);
+        };
+        check(go("home") == Gate.Result.OK, "bar: trip");
+        MirrorService.effects = real;
+        check(shown.size() == 2 && Math.abs(shown.get(0).x - 0.5) < 0.01 && Math.abs(shown.get(1).x - 40.5) < 0.01, "effects at the origin and the destination " + shown);
+        check(p.getCooldowns().isOnCooldown(mirror()) && p.getCooldowns().isOnCooldown(MirrorItems.createMirror()), "bar: old and new mirrors are on cooldown");
+        check(!p.getCooldowns().isOnCooldown(compass), "bar: ordinary compasses are not");
+        // using it during the bar still reaches the mod, which explains the wait
+        var cfgPanel = cfg.panelConnection;
+        cfg.panelConnection = false;
+        var used = p.gameMode.useItem(p, p.level(), mirror(), InteractionHand.MAIN_HAND);
+        check(used != net.minecraft.world.InteractionResult.PASS && mirror().getDamageValue() == 1, "bar: using the mirror still answers (" + used + "), nothing charged");
+        cfg.panelConnection = cfgPanel;
+        check(MirrorService.buildOpen(p).cooldownLeft() > 0, "bar: the panel list still opens with the wait");
+        // a relog: the bar is gone and comes back with what is left
+        p.getCooldowns().removeCooldown(MirrorItems.COOLDOWN_GROUP);
+        MirrorService.showCooldown(p);
+        check(p.getCooldowns().isOnCooldown(mirror()), "bar: applied again on join");
+        cfg.cooldownSeconds = 0;
+        p.getCooldowns().removeCooldown(MirrorItems.COOLDOWN_GROUP);
+        MirrorService.showCooldown(p);
+        check(!p.getCooldowns().isOnCooldown(mirror()), "bar: no cooldown configured, no bar");
     }
 
     // ---- 0.3.0: nothing registered, vanilla items, chat fallback ---------------------------------------------

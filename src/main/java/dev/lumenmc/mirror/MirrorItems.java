@@ -6,6 +6,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -14,9 +15,11 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.UseCooldown;
 import net.minecraft.world.item.enchantment.Repairable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The two items of the mod. Neither is registered: they are vanilla items (a compass and an echo shard) carrying data components, so a
@@ -45,7 +48,17 @@ public final class MirrorItems {
     public static final String MIRROR_LORE = "Right-click to travel";
     public static final String MARKER_LORE = "Place it to save that spot as a place in the panel";
 
+    /** Its own item cooldown group, so the cooldown bar never touches ordinary compasses. */
+    public static final Identifier COOLDOWN_GROUP = LumenMirror.id(MIRROR_ID);
+    /** The component only carries the group (its seconds are never used: the server starts the cooldown itself). */
+    private static final UseCooldown USE_COOLDOWN = new UseCooldown(1.0F, Optional.of(COOLDOWN_GROUP));
+
     private MirrorItems() {}
+
+    /** Mirrors made before 0.5.0 lack the cooldown group. */
+    public static void addCooldownGroup(ItemStack stack) {
+        if (isMirror(stack) && !stack.has(DataComponents.USE_COOLDOWN)) stack.set(DataComponents.USE_COOLDOWN, USE_COOLDOWN);
+    }
 
     private static CompoundTag tag(String kind) {
         CompoundTag t = new CompoundTag();
@@ -74,6 +87,7 @@ public final class MirrorItems {
         s.set(DataComponents.RARITY, Rarity.RARE);
         s.set(DataComponents.REPAIRABLE, new Repairable(BuiltInRegistries.ITEM.getOrThrow(REPAIR_MATERIALS)));
         s.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of("lumenmirror:" + MIRROR_ID), List.of()));
+        s.set(DataComponents.USE_COOLDOWN, USE_COOLDOWN);
         return s;
     }
 

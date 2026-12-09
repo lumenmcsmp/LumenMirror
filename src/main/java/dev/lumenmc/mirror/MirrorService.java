@@ -6,6 +6,10 @@ import dev.lumenmc.mirror.net.TeleportResultPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -34,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /**
  * The server side of the mirror. Nothing the client sends is trusted but the place id: coordinates, dimension and cost all come from
@@ -52,7 +57,24 @@ public final class MirrorService {
     public static Teleporter teleporter = (p, lvl, x, y, z) ->
             p.teleportTo(lvl, x, y, z, Set.of(), p.getYRot(), p.getXRot(), true);
 
+    /** Particles and sound at one end of a trip. A test replaces it to count them. */
+    public static BiConsumer<ServerLevel, Vec3> effects = (level, at) -> {
+        level.sendParticles(ParticleTypes.PORTAL, at.x, at.y + 1, at.z, 48, 0.3, 0.7, 0.3, 0.3);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
+    };
+
     private MirrorService() {}
+
+    /**
+     * Shows what is left of the cooldown as the item cooldown bar (like the ender pearl) on the player's mirrors. Vanilla does not keep it
+     * across a relog or a respawn, so it is applied again then.
+     */
+    public static void showCooldown(ServerPlayer player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) MirrorItems.addCooldownGroup(player.getInventory().getItem(i));
+        if (cooldowns == null) return;
+        int left = Gate.secondsLeft(Config.INSTANCE, now(player.level().getServer()), cooldowns.last(player.getUUID()));
+        if (left > 0) player.getCooldowns().addCooldown(MirrorItems.COOLDOWN_GROUP, left * 20);
+    }
 
     static void start(MinecraftServer server) {
         cooldowns = new Cooldowns(server.getWorldPath(LevelResource.ROOT).resolve("lumenmirror").resolve("cooldowns.json"));
@@ -130,10 +152,12 @@ public final class MirrorService {
             return;
         }
         if (!cfg.panelConnection) {
+            showCooldown(player);
             useHome(player);
             return;
         }
         ItemStack mirror = heldMirror(player);
+        showCooldown(player);
         if (cfg.mode() == Config.CostMode.DURABILITY && usesLeft(mirror) == 0) {
             tell(player, Lang.tr(lang, Gate.Result.BROKEN.langKey()));
             return;
@@ -367,6 +391,8 @@ public final class MirrorService {
                                              boolean cross, long tick) {
         Config cfg = Config.INSTANCE;
         Charge charge = Charge.take(cfg, player, mirror, Cost.amount(cfg, cross));
+        ServerLevel from = player.level();
+        Vec3 origin = player.position();
         boolean moved;
         try {
             moved = teleporter.teleport(player, dest, x, y, z);
@@ -379,6 +405,9 @@ public final class MirrorService {
             return Gate.Result.FAILED;
         }
         cooldowns.set(player.getUUID(), tick);
+        showCooldown(player); // after the move: a change of dimension gives the client a fresh player
+        effects.accept(from, origin);
+        effects.accept(dest, new Vec3(x, y, z));
         return Gate.Result.OK;
     }
 
