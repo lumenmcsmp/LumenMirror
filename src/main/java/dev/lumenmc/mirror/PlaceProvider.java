@@ -7,7 +7,7 @@ import java.util.Optional;
  * Where the mirror gets its places. LumenMirror only teleports to what a provider returns, and only places with
  * {@link Place#mirror()} true.
  *
- * <p>Contract for implementers (the SlayCraft mod, for example):
+ * <p>Contract for implementers (the LumenMC Server mod, for example):
  * <ul>
  *   <li>Both methods are called on the server thread, often (every time a mirror screen opens or a teleport is asked).
  *       Return from memory; never block on HTTP or disk. Refresh your cache elsewhere.</li>

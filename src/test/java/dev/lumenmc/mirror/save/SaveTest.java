@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import dev.lumenmc.mirror.Lang;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import net.slaycraft.server.panel.Result;
+import dev.lumenmc.server.panel.Result;
 import org.junit.jupiter.api.Test;
 
 class SaveTest {
@@ -85,8 +85,8 @@ class SaveTest {
 
     @Test
     void everyPanelResultMapsToTheSameNamedResult() {
-        for (Result r : Result.values()) assertEquals(r.name(), SlayCraftBackend.map(r).name());
-        assertEquals(SaveResult.UNAVAILABLE, SlayCraftBackend.map(null));
+        for (Result r : Result.values()) assertEquals(r.name(), LumenMcBackend.map(r).name());
+        assertEquals(SaveResult.UNAVAILABLE, LumenMcBackend.map(null));
         assertEquals(Result.values().length, SaveResult.values().length, "a result was added on one side only");
     }
 
@@ -151,7 +151,7 @@ class SaveTest {
         SavePlaceBackend old = SaveBackends.current();
         SaveBackends.use(new SavePlaceBackend() {
             public boolean available() {
-                throw new NoClassDefFoundError("net/slaycraft/server/api/SlayCraftPlacesApi");
+                throw new NoClassDefFoundError("dev/lumenmc/server/api/LumenMCPlacesApi");
             }
 
             public java.util.concurrent.CompletableFuture<SaveResult> create(SaveRequest r) {

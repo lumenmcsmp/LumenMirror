@@ -45,7 +45,7 @@ The mirror lists places from a **place provider**:
 - Fallback, built in: `config/lumenmirror-places.json`, a list of
   `{"id": "base1", "name": "Home", "category": "base", "dimension": "minecraft:overworld", "x": 10, "y": 64, "z": -20, "mirror": true}`.
   Categories: `base`, `granja`, `proyecto`, `otro` (anything else counts as `otro`). Only `mirror: true` places are ever listed or used. The file is re-read when it changes.
-- External: another mod (the SlayCraft mod, planned) registers a `PlaceProvider`; when one is registered the file is not used.
+- External: another mod (the LumenMC Server mod does) registers a `PlaceProvider`; when one is registered the file is not used.
 
 ### PlaceProvider contract (for mod authors)
 ```java
@@ -59,12 +59,12 @@ public record Place(String id, String name, String category, String dimension, d
 - `get` answers for ids in `list()` and no others; ids are 1-64 chars of `A-Za-z0-9_.:-`.
 - Return immutable data, never null.
 - Register with the `lumenmirror-places` entrypoint in `fabric.mod.json` (`"lumenmirror-places": ["your.pkg.YourProvider"]`, public no-arg constructor) or `PlaceProviders.register(provider)` at init.
-- There is no SlayCraft read adapter yet: the list still comes from the fallback file until one is written (saving places already works, see below).
+- The **LumenMC Server** mod ships that adapter: with it installed, the list shows the panel's places.
 
 ## Saving places (operators)
-Needs the **SlayCraft Server** mod (1.10.0 or newer) with its panel writes configured (`config/slaycraft-server/panel.json`). Without it the button and the marker are hidden or refuse. LumenMirror never talks to the panel itself, only to that mod's Java API, through one isolated adapter class (`SlayCraftBackend`) behind the `SavePlaceBackend` interface.
+Needs the **LumenMC Server** mod (`lumenmc-server`, 1.12.0 or newer) with its panel writes configured (`config/lumenmc-server/panel.json`). Without it the button and the marker are hidden or refuse. LumenMirror never talks to the panel itself, only to that mod's Java API, through one isolated adapter class (`LumenMcBackend`) behind the `SavePlaceBackend` interface.
 
-- **Save this place** button in the mirror screen, visible only to operators (permission level 2). It opens a dialog (name, category base/otro, note). The server checks again that you are an operator, holding a mirror, validates the text (name 1-64, note up to 300), takes **your own** dimension and block position (Overworld or Nether only) and asks the panel to save it with source `game`. The answer (saved, name taken, panel full, rate limited, panel unreachable, not configured...) shows in your language, and the list refreshes. Limit: 10 saves per hour per player (SlayCraft's own limit).
+- **Save this place** button in the mirror screen, visible only to operators (permission level 2). It opens a dialog (name, category base/otro, note). The server checks again that you are an operator, holding a mirror, validates the text (name 1-64, note up to 300), takes **your own** dimension and block position (Overworld or Nether only) and asks the panel to save it with source `game`. The answer (saved, name taken, panel full, rate limited, panel unreachable, not configured...) shows in your language, and the list refreshes. Limit: 10 saves per hour per player (LumenMC's own limit).
 - **Place Marker** item (an echo shard with custom data; operators get it with `/lumenmirror give marker`; it needs the mod on the client for its dialog). An operator right-clicks a block with it, a dialog asks for name and category, and the server places a marker and saves a place with source `block`. The place is saved standing on top of the marker and its reference is the block position, so placing a marker at the same spot again updates the same place instead of creating a duplicate.
 - Breaking a marker: only operators can. The lodestone and the local marker are removed and the item is given back, but the **place stays in the panel** (the game has no way to delete places): delete it there. If a marker's block is destroyed some other way (explosion, piston), the marker is forgotten within a few seconds, and the place also stays.
 
@@ -92,7 +92,7 @@ Versioned channels: `lumenmirror:open_v2` (S2C), `lumenmirror:teleport_v2` (C2S:
 ```
 ./gradlew build test runServerTest
 ```
-Java 25. The LumenUI release jar (`lumenui-0.3.0+26.3.jar`) and the SlayCraft Server jar (`slaycraft-server-1.10.0+26.3.jar`, compile only) go in `libs/` (not committed). The screen needs LumenUI on the client; the server does not.
+Java 25. The LumenUI release jar (`lumenui-0.3.0+26.3.jar`) and the LumenMC Server jar (`lumenmc-server-1.12.0+26.3.jar`, compile and tests only) go in `libs/` (not committed). The screen needs LumenUI on the client; the server does not.
 
 ## License
 MIT

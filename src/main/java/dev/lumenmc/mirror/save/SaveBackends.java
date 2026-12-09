@@ -3,7 +3,7 @@ package dev.lumenmc.mirror.save;
 import dev.lumenmc.mirror.LumenMirror;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Holds the active {@link SavePlaceBackend}. The SlayCraft adapter is installed only if that mod is loaded. */
+/** Holds the active {@link SavePlaceBackend}. The LumenMC adapter is installed only if that mod is loaded. */
 public final class SaveBackends {
     private static volatile SavePlaceBackend backend;
     private static volatile boolean warned;
@@ -11,12 +11,12 @@ public final class SaveBackends {
     private SaveBackends() {}
 
     public static void init() {
-        if (!FabricLoader.getInstance().isModLoaded("slaycraft-server")) return;
+        if (!FabricLoader.getInstance().isModLoaded("lumenmc-server")) return;
         try {
-            backend = new SlayCraftBackend();
-            LumenMirror.LOGGER.info("SlayCraft places API found: saving places is available to operators");
+            backend = new LumenMcBackend();
+            LumenMirror.LOGGER.info("LumenMC places API found: saving places is available to operators");
         } catch (Throwable t) {
-            LumenMirror.LOGGER.warn("SlayCraft is loaded but its places API could not be used: {}", t.toString());
+            LumenMirror.LOGGER.warn("LumenMC Server is loaded but its places API could not be used: {}", t.toString());
         }
     }
 
@@ -39,7 +39,7 @@ public final class SaveBackends {
             // the other mod is loaded but its API is not the one we compiled against (an older version): act as if it was absent
             if (!warned) {
                 warned = true;
-                LumenMirror.LOGGER.warn("The SlayCraft places API is not usable ({}); saving places is off", e.toString());
+                LumenMirror.LOGGER.warn("The LumenMC places API is not usable ({}); saving places is off", e.toString());
             }
             return false;
         }
