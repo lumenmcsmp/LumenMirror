@@ -29,7 +29,7 @@ Change it by editing the file and running `/lumenmirror reload`, or with `/lumen
 
 ## Cost
 `costMode` in `config/lumenmirror.json`:
-- `durability` (default): the mirror has 64 durability points, a trip uses 1 (3 across dimensions). At the end it becomes **broken** (it is not destroyed) and an anvil repairs it with ender pearls. The repair ingredient is the item tag `lumenmirror:repair_materials`, so a datapack can change it.
+- `durability` (default): the mirror has 250 durability points (like an iron pickaxe; Unbreaking III and Mending can go on it), a trip uses 1 (3 across dimensions). At the end it becomes **broken** (it is not destroyed) and an anvil repairs it with ender pearls. The repair ingredient is the item tag `lumenmirror:repair_materials`, so a datapack can change it.
 - `xp`: a trip costs player levels (3, plus 3 across dimensions).
 - `none`: free.
 
@@ -87,7 +87,7 @@ The marker is a normal item that places a vanilla **lodestone**; the world's mar
 ## Compatibility: clients without the mod (Compatibilidad: clientes sin mod)
 LumenMirror registers **nothing**: no items, blocks, entities, menus or data components. So Fabric's registry sync has nothing to compare and vanilla and Fabric clients without the mod join normally.
 
-- **Magic Mirror** = a vanilla `minecraft:compass` with `custom_data {lumenmirror:"magic_mirror"}`, a custom name, lore, `max_stack_size 1`, `max_damage 64`, `damage`, `repairable` (tag `lumenmirror:repair_materials`) and `custom_model_data` string `lumenmirror:magic_mirror`.
+- **Magic Mirror** = a vanilla `minecraft:compass` with `custom_data {lumenmirror:"magic_mirror"}`, a custom name, lore, `max_stack_size 1`, `max_damage 250`, `enchantable 14`, `damage`, `repairable` (tag `lumenmirror:repair_materials`) and `custom_model_data` string `lumenmirror:magic_mirror`.
 - **Place Marker** = a vanilla `minecraft:echo_shard` with `custom_data {lumenmirror:"place_marker"}`, stack size 16.
 - The server recognises them by `custom_data` only; a plain compass or echo shard does nothing. The recipe (data pack, `data/lumenmirror/recipe/magic_mirror.json`) builds the same stack through `result.components`; a test checks it equals the one the mod creates.
 - Look: clients **with** the mod get a custom model (the resource pack overrides `minecraft:item/compass` and `echo_shard` and switches on `custom_model_data`, keeping the vanilla compass as fallback and a different texture when the mirror is broken). Clients **without** it see a normal compass / echo shard named "Magic Mirror" / "Place Marker" (English text; the name carries its own fallback).

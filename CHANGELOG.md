@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- The mirror now has the durability of an iron pickaxe (250, was 64) and takes **Unbreaking** and **Mending** (anvil with books, and the enchanting table). Unbreaking really saves points: each point a trip costs is rolled like a tool. Other enchantments still refuse it; a plain compass is untouched.
+- Mirrors made before 0.6.0 are raised to 250 the first time their owner uses one (damage already taken is kept).
+- The anvil repair rule now lets enchanted books through; a full repair from broken takes 5 ender pearls (each gives a quarter of the durability).
+
 ## 0.5.0
 - After a trip the mirror shows the cooldown bar of vanilla items (own group `lumenmirror:magic_mirror`, ordinary compasses are not affected), also after relogging or respawning. Existing mirrors get it.
 - Ender pearl teleport sound and portal particles where you leave and where you arrive.

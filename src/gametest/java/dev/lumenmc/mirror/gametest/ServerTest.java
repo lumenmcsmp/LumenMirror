@@ -192,6 +192,34 @@ public class ServerTest implements ModInitializer {
         mirror().setDamageValue(0);
         check(go("farm") == Gate.Result.OK, "repaired mirror works again");
 
+        // 6b. durability like an iron pickaxe, Unbreaking / Mending allowed, Unbreaking really saves points
+        reset();
+        giveMirror(0);
+        check(mirror().getMaxDamage() == 250 && mirror().has(net.minecraft.core.component.DataComponents.ENCHANTABLE), "mirror: 250 durability (iron pickaxe) and enchantable");
+        var ench = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var unbreaking = ench.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING);
+        var mending = ench.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING);
+        var sharp = ench.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        check(unbreaking.value().isSupportedItem(mirror()) && mending.value().isSupportedItem(mirror()), "mirror: Unbreaking and Mending are supported");
+        check(!sharp.value().isSupportedItem(mirror()), "mirror: other enchantments still refuse it");
+        check(!unbreaking.value().isSupportedItem(new ItemStack(Items.COMPASS)) && !mending.value().isSupportedItem(new ItemStack(Items.COMPASS)), "a plain compass is untouched");
+        mirror().enchant(unbreaking, 3);
+        mirror().enchant(mending, 1);
+        check(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(unbreaking, mirror()) == 3, "mirror: Unbreaking III stays on it");
+        cfg.cooldownSeconds = 0;
+        int trips = 60;
+        for (int i = 0; i < trips; i++) {
+            MirrorService.cooldowns().clear(p.getUUID());
+            go(i % 2 == 0 ? "farm" : "home");
+        }
+        check(mirror().getDamageValue() > 0 && mirror().getDamageValue() < trips * 3 / 4, "mirror: Unbreaking III saves durability (" + mirror().getDamageValue() + " used in " + trips + " trips)");
+        var legacy = MirrorItems.createMirror();
+        legacy.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 64);
+        legacy.set(net.minecraft.core.component.DataComponents.DAMAGE, 10);
+        legacy.remove(net.minecraft.core.component.DataComponents.ENCHANTABLE);
+        MirrorItems.addCooldownGroup(legacy);
+        check(legacy.getMaxDamage() == 250 && legacy.getDamageValue() == 10 && legacy.has(net.minecraft.core.component.DataComponents.ENCHANTABLE), "old 64-durability mirror is upgraded and keeps its damage");
+
         // 7. not enough durability for a cross-dimension trip, and it refuses before charging
         reset();
         giveMirror(MirrorItems.DURABILITY - 1 - 2);
@@ -463,10 +491,10 @@ public class ServerTest implements ModInitializer {
         giveMirror(MirrorItems.DURABILITY);
         var anvil = new net.minecraft.world.inventory.AnvilMenu(77, p.getInventory());
         anvil.getSlot(0).set(mirror().copy());
-        anvil.getSlot(1).set(new ItemStack(Items.ENDER_PEARL, 4));
+        anvil.getSlot(1).set(new ItemStack(Items.ENDER_PEARL, 5));
         anvil.slotsChanged(null);
         ItemStack res = anvil.getSlot(2).getItem();
-        check(MirrorItems.isMirror(res) && res.getDamageValue() == 0, "anvil: broken mirror + 4 ender pearls -> repaired (damage " + res.getDamageValue() + ")");
+        check(MirrorItems.isMirror(res) && res.getDamageValue() == 0, "anvil: broken mirror + 5 ender pearls -> repaired (damage " + res.getDamageValue() + ")");
         anvil.getSlot(1).set(new ItemStack(Items.DIAMOND, 4));
         anvil.slotsChanged(null);
         check(anvil.getSlot(2).getItem().isEmpty(), "anvil: diamonds do not repair the mirror");

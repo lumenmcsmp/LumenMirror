@@ -16,6 +16,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.UseCooldown;
+import net.minecraft.world.item.enchantment.Enchantable;
 import net.minecraft.world.item.enchantment.Repairable;
 
 import java.util.List;
@@ -32,7 +33,11 @@ import java.util.Optional;
 public final class MirrorItems {
     /** What the anvil accepts to repair a broken mirror. Edit with a datapack: data/lumenmirror/tags/item/repair_materials.json. */
     public static final TagKey<Item> REPAIR_MATERIALS = TagKey.create(Registries.ITEM, LumenMirror.id("repair_materials"));
-    public static final int DURABILITY = 64;
+    /** Same as an iron pickaxe. (0.5.x mirrors had 64: they are raised to this the first time they are seen.) */
+    public static final int DURABILITY = 250;
+    public static final int OLD_DURABILITY = 64;
+    /** Enchantability of the mirror (an iron pickaxe has 14), so Unbreaking and Mending can go on it. */
+    public static final int ENCHANTABILITY = 14;
 
     public static final String MIRROR_ID = "magic_mirror";
     public static final String MARKER_ID = "place_marker";
@@ -55,9 +60,13 @@ public final class MirrorItems {
 
     private MirrorItems() {}
 
-    /** Mirrors made before 0.5.0 lack the cooldown group. */
+    /** Mirrors made before 0.5.0 lack the cooldown group; before 0.6.0 they had 64 durability and no enchantability. Damage already taken is kept. */
     public static void addCooldownGroup(ItemStack stack) {
-        if (isMirror(stack) && !stack.has(DataComponents.USE_COOLDOWN)) stack.set(DataComponents.USE_COOLDOWN, USE_COOLDOWN);
+        if (!isMirror(stack)) return;
+        if (!stack.has(DataComponents.USE_COOLDOWN)) stack.set(DataComponents.USE_COOLDOWN, USE_COOLDOWN);
+        Integer max = stack.get(DataComponents.MAX_DAMAGE);
+        if (max != null && max == OLD_DURABILITY) stack.set(DataComponents.MAX_DAMAGE, DURABILITY);
+        if (!stack.has(DataComponents.ENCHANTABLE)) stack.set(DataComponents.ENCHANTABLE, new Enchantable(ENCHANTABILITY));
     }
 
     private static CompoundTag tag(String kind) {
@@ -84,6 +93,7 @@ public final class MirrorItems {
         s.set(DataComponents.MAX_STACK_SIZE, 1);
         s.set(DataComponents.MAX_DAMAGE, DURABILITY);
         s.set(DataComponents.DAMAGE, 0);
+        s.set(DataComponents.ENCHANTABLE, new Enchantable(ENCHANTABILITY));
         s.set(DataComponents.RARITY, Rarity.RARE);
         s.set(DataComponents.REPAIRABLE, new Repairable(BuiltInRegistries.ITEM.getOrThrow(REPAIR_MATERIALS)));
         s.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of("lumenmirror:" + MIRROR_ID), List.of()));

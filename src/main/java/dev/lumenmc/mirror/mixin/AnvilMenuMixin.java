@@ -27,7 +27,8 @@ public abstract class AnvilMenuMixin {
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
         ItemStack left = menu.getSlot(0).getItem();
         ItemStack right = menu.getSlot(1).getItem();
-        if (!MirrorItems.isMirror(left) || right.isEmpty() || MirrorItems.isMirror(right) || left.isValidRepairItem(right)) return;
+        if (!MirrorItems.isMirror(left) || right.isEmpty() || MirrorItems.isMirror(right) || left.isValidRepairItem(right)
+                || right.is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) return; // books: Unbreaking / Mending
         if (menu.getSlot(2).getItem().isEmpty()) return;
         menu.getSlot(2).set(ItemStack.EMPTY);
         cost.set(0);

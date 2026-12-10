@@ -31,7 +31,7 @@
         }
       ],
       "minecraft:max_stack_size": 1,
-      "minecraft:max_damage": 64,
+      "minecraft:max_damage": 250,
       "minecraft:damage": 0,
       "minecraft:rarity": "rare",
       "minecraft:repairable": {
@@ -45,6 +45,9 @@
         "strings": [
           "lumenmirror:magic_mirror"
         ]
+      },
+      "minecraft:enchantable": {
+        "value": 14
       }
     }
   }

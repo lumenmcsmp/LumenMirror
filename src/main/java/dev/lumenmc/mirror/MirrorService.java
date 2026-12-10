@@ -423,7 +423,8 @@ public final class MirrorService {
             Charge c = new Charge(cfg.mode(), stack, stack.isEmpty() ? 0 : stack.getDamageValue(), p.experienceLevel, p.experienceProgress,
                     p.totalExperience);
             switch (cfg.mode()) {
-                case DURABILITY -> stack.setDamageValue(stack.getDamageValue() + amount);
+                case DURABILITY -> stack.setDamageValue(stack.getDamageValue()
+                        + net.minecraft.world.item.enchantment.EnchantmentHelper.processDurabilityChange(p.level(), stack, amount)); // Unbreaking
                 case XP -> p.giveExperienceLevels(-amount);
                 case NONE -> { }
             }
