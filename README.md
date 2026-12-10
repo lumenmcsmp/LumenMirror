@@ -16,7 +16,7 @@ Change it by editing the file and running `/lumenmirror reload`, or with `/lumen
 
 ## How it works (panel connection on)
 - Craft the **Magic Mirror** (4 diamonds, 4 ender pearls, 1 glass pane; the recipe is a normal datapack recipe, change it freely).
-- Hold it and right-click. A list opens with the places the server marked for the mirror: search, filter by category (base, granja, proyecto, otro), see the cost and the cooldown, press **Teleport**.
+- Hold it and right-click. A list opens with the places the server marked for the mirror: search, sort (favorites, name, category, dimension, reachable), filter by category, dimension and favorites, star your favorite places, see the cost and the cooldown, press **Teleport**.
 - No key: the screen opens by using the item. The mod is needed on the server only; with the mod on the client you get the screen, without it a clickable chat list (see below).
 
 ## What the server checks (every time, at the moment of the trip)

@@ -87,5 +87,17 @@
   "lumenmirror.command.panel_on": "LumenMirror, conexión con el panel: ACTIVADA",
   "lumenmirror.command.panel_off": "LumenMirror, conexión con el panel: DESACTIVADA (el espejo lleva al punto de reaparición)",
   "lumenmirror.command.bad_config": "No se puede leer o escribir config/lumenmirror.json: no se cambió nada (mirá el log)",
-  "lumenmirror.save.exists_admin_required": "Ya hay un lugar guardado en este punto del marcador con otros datos: solo un operador puede cambiarlo"
+  "lumenmirror.save.exists_admin_required": "Ya hay un lugar guardado en este punto del marcador con otros datos: solo un operador puede cambiarlo",
+  "lumenmirror.sort.favorites": "Favoritos primero",
+  "lumenmirror.sort.name": "Nombre A-Z",
+  "lumenmirror.sort.name_desc": "Nombre Z-A",
+  "lumenmirror.sort.category": "Categoría",
+  "lumenmirror.sort.dimension": "Dimensión",
+  "lumenmirror.sort.reachable": "Alcanzables primero",
+  "lumenmirror.filter.dimension": "Dimensión",
+  "lumenmirror.filter.favorites": "Mostrar",
+  "lumenmirror.dimension.all": "Todas las dimensiones",
+  "lumenmirror.dimension.other": "Otras dimensiones",
+  "lumenmirror.favorites.all": "Todos los lugares",
+  "lumenmirror.favorites.only": "Solo favoritos"
 }

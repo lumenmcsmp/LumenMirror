@@ -87,5 +87,17 @@
   "lumenmirror.command.panel_on": "LumenMirror panel connection: ON",
   "lumenmirror.command.panel_off": "LumenMirror panel connection: OFF (the mirror goes to the respawn point)",
   "lumenmirror.command.bad_config": "config/lumenmirror.json cannot be read or written: nothing changed (see the log)",
-  "lumenmirror.save.exists_admin_required": "There is already a saved place for this marker spot with other data: only an operator can change it"
+  "lumenmirror.save.exists_admin_required": "There is already a saved place for this marker spot with other data: only an operator can change it",
+  "lumenmirror.sort.favorites": "Favorites first",
+  "lumenmirror.sort.name": "Name A-Z",
+  "lumenmirror.sort.name_desc": "Name Z-A",
+  "lumenmirror.sort.category": "Category",
+  "lumenmirror.sort.dimension": "Dimension",
+  "lumenmirror.sort.reachable": "Reachable first",
+  "lumenmirror.filter.dimension": "Dimension",
+  "lumenmirror.filter.favorites": "Show",
+  "lumenmirror.dimension.all": "All dimensions",
+  "lumenmirror.dimension.other": "Other dimensions",
+  "lumenmirror.favorites.all": "All places",
+  "lumenmirror.favorites.only": "Favorites only"
 }

@@ -21,7 +21,7 @@ import java.util.List;
 
 /** The mirror list, built with LumenUI. Only loaded when LumenUI is present. The server decides; this only asks. */
 final class MirrorScreens {
-    private static final List<String> CATEGORIES = List.of("base", "granja", "proyecto", "otro");
+    private static final List<String> CATEGORIES = MirrorSort.CATEGORIES;
     private static long nonce = System.currentTimeMillis();
     private static boolean pending;
     private static ListScreen<MirrorEntry> current;
@@ -37,8 +37,19 @@ final class MirrorScreens {
                 .subtitle(MirrorScreens::subtitle)
                 .icon(e -> new ItemStack(iconFor(e.category())))
                 .rowHeight(24)
-                .sort(Component.translatable("lumenui.list.sort"), Comparator.comparing((MirrorEntry e) -> e.name().toLowerCase()))
+                .sort(Component.translatable("lumenmirror.sort.favorites"), MirrorSort.favoritesFirst(e -> Favorites.has(e.placeId())))
+                .sort(Component.translatable("lumenmirror.sort.name"), MirrorSort.byName())
+                .sort(Component.translatable("lumenmirror.sort.name_desc"), MirrorSort.byNameDescending())
+                .sort(Component.translatable("lumenmirror.sort.category"), MirrorSort.byCategory())
+                .sort(Component.translatable("lumenmirror.sort.dimension"), MirrorSort.byDimension())
+                .sort(Component.translatable("lumenmirror.sort.reachable"), MirrorSort.reachableFirst())
                 .filter(Component.translatable("lumenmirror.filter.category"), MirrorScreens::categoryChoices)
+                .filter(Component.translatable("lumenmirror.filter.dimension"), MirrorScreens::dimensionChoices)
+                .filter(Component.translatable("lumenmirror.filter.favorites"), MirrorScreens::favoriteChoices)
+                .action(new ListView.RowAction<>(e -> Component.literal(Favorites.has(e.placeId()) ? "★" : "☆"), 20, e -> true, e -> {
+                    Favorites.toggle(e.placeId());
+                    if (current != null) current.refresh();
+                }))
                 .emptyText(Component.translatable("lumenmirror.screen.no_places"))
                 .action(new ListView.RowAction<>(e -> Component.translatable(pending ? "lumenmirror.screen.working" : "lumenmirror.screen.teleport"),
                         92, e -> e.reachable() && !pending, MirrorScreens::request));
@@ -143,6 +154,21 @@ final class MirrorScreens {
             case "proyecto" -> Items.CRAFTING_TABLE;
             default -> Items.COMPASS;
         };
+    }
+
+    private static List<ListScreen.FilterChoice<MirrorEntry>> dimensionChoices() {
+        List<ListScreen.FilterChoice<MirrorEntry>> out = new ArrayList<>();
+        out.add(new ListScreen.FilterChoice<>(Component.translatable("lumenmirror.dimension.all"), e -> true));
+        for (String d : List.of("overworld", "the_nether", "the_end", "other")) {
+            out.add(new ListScreen.FilterChoice<>(Component.translatable("lumenmirror.dimension." + d), e -> MirrorSort.inDimension(e, d)));
+        }
+        return out;
+    }
+
+    private static List<ListScreen.FilterChoice<MirrorEntry>> favoriteChoices() {
+        return List.of(
+                new ListScreen.FilterChoice<>(Component.translatable("lumenmirror.favorites.all"), e -> true),
+                new ListScreen.FilterChoice<>(Component.translatable("lumenmirror.favorites.only"), e -> Favorites.has(e.placeId())));
     }
 
     private static List<ListScreen.FilterChoice<MirrorEntry>> categoryChoices() {
