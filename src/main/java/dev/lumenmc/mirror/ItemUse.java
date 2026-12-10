@@ -26,10 +26,21 @@ public final class ItemUse {
         UseBlockCallback.EVENT.register(ItemUse::useBlock);
     }
 
+    /**
+     * Sneaking with a damaged mirror that has Mending is a repair (LumenMending: sneak + right click spends XP), not a trip: the click is
+     * left alone so that mod gets it. Without Mending, or undamaged, the mirror opens as usual.
+     */
+    public static boolean leftForMending(Player player, Level level, ItemStack stack) {
+        if (!player.isSecondaryUseActive() || !stack.isDamaged()) return false;
+        var mending = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING);
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(mending, stack) > 0;
+    }
+
     /** Right click in the air. */
     public static InteractionResult useItem(Player player, Level level, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isSpectator() || !MirrorItems.isMirror(stack)) return InteractionResult.PASS;
+        if (player.isSpectator() || !MirrorItems.isMirror(stack) || leftForMending(player, level, stack)) return InteractionResult.PASS;
         if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
         MirrorService.open(sp);
         return InteractionResult.SUCCESS_SERVER;
@@ -49,7 +60,7 @@ public final class ItemUse {
         if (!mirror && !marker) return InteractionResult.PASS;
         BlockState state = level.getBlockState(hit.getBlockPos());
         if (mirror) {
-            if (!state.is(Blocks.LODESTONE)) return InteractionResult.PASS;
+            if (!state.is(Blocks.LODESTONE) || leftForMending(player, level, stack)) return InteractionResult.PASS;
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
             MirrorService.open(sp);
             return InteractionResult.SUCCESS_SERVER;

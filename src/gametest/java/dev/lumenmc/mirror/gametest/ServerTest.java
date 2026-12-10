@@ -213,6 +213,16 @@ public class ServerTest implements ModInitializer {
             go(i % 2 == 0 ? "farm" : "home");
         }
         check(mirror().getDamageValue() > 0 && mirror().getDamageValue() < trips * 3 / 4, "mirror: Unbreaking III saves durability (" + mirror().getDamageValue() + " used in " + trips + " trips)");
+        // sneak + right click on a damaged mirror with Mending is left to LumenMending; otherwise it opens
+        mirror().setDamageValue(5);
+        p.setShiftKeyDown(true);
+        check(dev.lumenmc.mirror.ItemUse.useItem(p, p.level(), InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.PASS, "mirror: sneaking with Mending and damage leaves the click to the mending mod");
+        mirror().setDamageValue(0);
+        check(dev.lumenmc.mirror.ItemUse.useItem(p, p.level(), InteractionHand.MAIN_HAND) != net.minecraft.world.InteractionResult.PASS, "mirror: sneaking but undamaged still opens it");
+        p.setShiftKeyDown(false);
+        mirror().setDamageValue(5);
+        check(dev.lumenmc.mirror.ItemUse.useItem(p, p.level(), InteractionHand.MAIN_HAND) != net.minecraft.world.InteractionResult.PASS, "mirror: not sneaking opens it even when damaged");
+        mirror().setDamageValue(0);
         var legacy = MirrorItems.createMirror();
         legacy.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, 64);
         legacy.set(net.minecraft.core.component.DataComponents.DAMAGE, 10);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+- Sneak + right click on a damaged mirror that has Mending now leaves the click to LumenMending (repair with XP) instead of opening the mirror. Undamaged, without Mending, or not sneaking: it opens as before. Same on a lodestone.
+
 ## 0.6.0
 - The mirror now has the durability of an iron pickaxe (250, was 64) and takes **Unbreaking** and **Mending** (anvil with books, and the enchanting table). Unbreaking really saves points: each point a trip costs is rolled like a tool. Other enchantments still refuse it; a plain compass is untouched.
 - Mirrors made before 0.6.0 are raised to 250 the first time their owner uses one (damage already taken is kept).

@@ -29,7 +29,7 @@ Change it by editing the file and running `/lumenmirror reload`, or with `/lumen
 
 ## Cost
 `costMode` in `config/lumenmirror.json`:
-- `durability` (default): the mirror has 250 durability points (like an iron pickaxe; Unbreaking III and Mending can go on it), a trip uses 1 (3 across dimensions). At the end it becomes **broken** (it is not destroyed) and an anvil repairs it with ender pearls. The repair ingredient is the item tag `lumenmirror:repair_materials`, so a datapack can change it.
+- `durability` (default): the mirror has 250 durability points (like an iron pickaxe; Unbreaking III and Mending can go on it; sneak + right click on a damaged mirror with Mending repairs it with XP through LumenMending instead of opening it), a trip uses 1 (3 across dimensions). At the end it becomes **broken** (it is not destroyed) and an anvil repairs it with ender pearls. The repair ingredient is the item tag `lumenmirror:repair_materials`, so a datapack can change it.
 - `xp`: a trip costs player levels (3, plus 3 across dimensions).
 - `none`: free.
 
