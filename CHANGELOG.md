@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.2
+- Fix: sneaking on a lodestone with a damaged Mending mirror let the vanilla compass link itself to it; on a lodestone the mirror opens again (mending still works in the air and on other blocks).
+
 ## 0.6.1
 - Sneak + right click on a damaged mirror that has Mending now leaves the click to LumenMending (repair with XP) instead of opening the mirror. Undamaged, without Mending, or not sneaking: it opens as before. Same on a lodestone.
 

@@ -28,7 +28,7 @@ public final class ItemUse {
 
     /**
      * Sneaking with a damaged mirror that has Mending is a repair (LumenMending: sneak + right click spends XP), not a trip: the click is
-     * left alone so that mod gets it. Without Mending, or undamaged, the mirror opens as usual.
+     * left alone so that mod gets it (in the air or on any block but a lodestone: there the vanilla compass would link itself, so the mirror opens). Without Mending, or undamaged, the mirror opens as usual.
      */
     public static boolean leftForMending(Player player, Level level, ItemStack stack) {
         if (!player.isSecondaryUseActive() || !stack.isDamaged()) return false;
@@ -60,7 +60,7 @@ public final class ItemUse {
         if (!mirror && !marker) return InteractionResult.PASS;
         BlockState state = level.getBlockState(hit.getBlockPos());
         if (mirror) {
-            if (!state.is(Blocks.LODESTONE) || leftForMending(player, level, stack)) return InteractionResult.PASS;
+            if (!state.is(Blocks.LODESTONE)) return InteractionResult.PASS;
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
             MirrorService.open(sp);
             return InteractionResult.SUCCESS_SERVER;
