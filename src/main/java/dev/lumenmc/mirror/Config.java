@@ -8,7 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** config/lumenmirror.json. Read when the server starts and by {@code /lumenmirror reload}. A file that cannot be read is never rewritten. */
+/** config/lumenmirror.json. Read when the server starts and by {@code /lumen mirror reload}. A file that cannot be read is never rewritten. */
 public final class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public static Config INSTANCE = new Config();

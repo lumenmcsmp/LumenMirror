@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.0
+- Commands: everything the mod offers now hangs from the single `/lumen` root (see the table in LumenMC `docs/COMANDOS.md`). The old `/lumen*` roots are gone, with no aliases.
+
 ## 0.7.0
 - Mirror list: six orders (favorites first, A-Z, Z-A, category, dimension, reachable first), filters by category, dimension and favorites, and a star on every row to mark favorites (saved on the client in `config/lumenmirror-favorites.json`).
 

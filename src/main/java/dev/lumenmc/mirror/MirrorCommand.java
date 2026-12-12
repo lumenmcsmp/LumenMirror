@@ -10,16 +10,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * {@code /lumenmirror go <id>}: the chat fallback for players without the mod. The clickable list the mirror prints runs it. It goes
+ * {@code /lumen mirror go <id>}: the chat fallback for players without the mod. The clickable list the mirror prints runs it. It goes
  * through exactly the same server checks as the screen (mirror in hand, place marked for the mirror, cooldown, cost, safe landing...).
- * It is not advertised anywhere. For operators: {@code /lumenmirror give mirror|marker [player]}, {@code /lumenmirror reload} (re-reads
- * the config) and {@code /lumenmirror panel [on|off]} (shows or changes the panel connection).
+ * It is not advertised anywhere. For operators: {@code /lumen mirror give mirror|marker [player]}, {@code /lumen mirror reload} (re-reads
+ * the config) and {@code /lumen mirror panel [on|off]} (shows or changes the panel connection).
  */
 public final class MirrorCommand {
     private MirrorCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> d) {
-        d.register(Commands.literal("lumenmirror")
+        d.register(Commands.literal("lumen").then(Commands.literal("mirror")
                 .then(Commands.literal("go")
                         .then(Commands.argument("id", StringArgumentType.greedyString())
                                 .executes(ctx -> {
@@ -46,7 +46,7 @@ public final class MirrorCommand {
                         .then(Commands.literal("marker")
                                 .executes(ctx -> give(ctx.getSource().getPlayerOrException(), MirrorItems.createMarker(1)))
                                 .then(Commands.argument("player", EntityArgument.player())
-                                        .executes(ctx -> give(EntityArgument.getPlayer(ctx, "player"), MirrorItems.createMarker(1)))))));
+                                        .executes(ctx -> give(EntityArgument.getPlayer(ctx, "player"), MirrorItems.createMarker(1))))))));
     }
 
     private static String state() {

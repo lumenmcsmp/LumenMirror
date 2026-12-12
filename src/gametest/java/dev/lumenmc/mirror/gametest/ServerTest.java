@@ -438,9 +438,9 @@ public class ServerTest implements ModInitializer {
                 if (part.getStyle().getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand rc) cmds.add(rc.command());
             }
         }
-        check(cmds.containsAll(List.of("/lumenmirror go home", "/lumenmirror go farm")), "chat list has clickable run_command lines " + cmds);
-        check(!all.toString().contains("Secret") && !cmds.contains("/lumenmirror go secret"), "chat list hides places not marked for the mirror");
-        check(!cmds.contains("/lumenmirror go nether") && all.toString().contains("Nether"), "blocked place is listed but not clickable");
+        check(cmds.containsAll(List.of("/lumen mirror go home", "/lumen mirror go farm")), "chat list has clickable run_command lines " + cmds);
+        check(!all.toString().contains("Secret") && !cmds.contains("/lumen mirror go secret"), "chat list hides places not marked for the mirror");
+        check(!cmds.contains("/lumen mirror go nether") && all.toString().contains("Nether"), "blocked place is listed but not clickable");
         cfg.allowCrossDimension = true;
 
         // the internal command goes through the same rules
@@ -457,31 +457,31 @@ public class ServerTest implements ModInitializer {
         giveMirror(MirrorItems.DURABILITY);
         check(dev.lumenmc.mirror.MirrorService.handleCommand(p, "home") == Gate.Result.BROKEN, "command: broken mirror refused");
 
-        // dispatcher: /lumenmirror go parses for everybody, give is operator only
+        // dispatcher: /lumen mirror go parses for everybody, give is operator only
         var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
         server.getPlayerList().deop(nameAndId);
         reset();
         giveMirror(0);
-        server.getCommands().getDispatcher().execute("lumenmirror go home", p.createCommandSourceStack());
-        check(Math.abs(p.getX() - 40.5) < 0.01, "/lumenmirror go home through the dispatcher teleports");
+        server.getCommands().getDispatcher().execute("lumen mirror go home", p.createCommandSourceStack());
+        check(Math.abs(p.getX() - 40.5) < 0.01, "/lumen mirror go home through the dispatcher teleports");
         boolean refused = false;
         try {
-            server.getCommands().getDispatcher().execute("lumenmirror give mirror", p.createCommandSourceStack());
+            server.getCommands().getDispatcher().execute("lumen mirror give mirror", p.createCommandSourceStack());
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             refused = true;
         }
-        check(refused, "/lumenmirror give is refused to a non-operator");
+        check(refused, "/lumen mirror give is refused to a non-operator");
         server.getPlayerList().op(nameAndId);
         p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        server.getCommands().getDispatcher().execute("lumenmirror give mirror", p.createCommandSourceStack());
-        server.getCommands().getDispatcher().execute("lumenmirror give marker", p.createCommandSourceStack());
+        server.getCommands().getDispatcher().execute("lumen mirror give mirror", p.createCommandSourceStack());
+        server.getCommands().getDispatcher().execute("lumen mirror give marker", p.createCommandSourceStack());
         int mirrors = 0, markers = 0;
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             ItemStack st = p.getInventory().getItem(i);
             if (MirrorItems.isMirror(st)) mirrors++;
             if (MirrorItems.isMarker(st)) markers += st.getCount();
         }
-        check(mirrors == 1 && markers == 1, "operator /lumenmirror give mirror|marker works");
+        check(mirrors == 1 && markers == 1, "operator /lumen mirror give mirror|marker works");
         p.getInventory().clearContent();
 
         // marker: ignores plain echo shards, does not take over containers
@@ -1022,14 +1022,14 @@ public class ServerTest implements ModInitializer {
         var path = Config.path();
         var nameAndId = new net.minecraft.server.players.NameAndId(p.getGameProfile());
         server.getPlayerList().deop(nameAndId);
-        check(command("lumenmirror panel on") == -1 && command("lumenmirror reload") == -1, "panel / reload are refused to a non-operator");
+        check(command("lumen mirror panel on") == -1 && command("lumen mirror reload") == -1, "panel / reload are refused to a non-operator");
         server.getPlayerList().op(nameAndId);
-        check(command("lumenmirror panel on") == 1 && Config.INSTANCE.panelConnection && Files.readString(path).contains("\"panelConnection\": true"), "/lumenmirror panel on is applied and saved");
-        check(command("lumenmirror panel off") == 1 && !Config.INSTANCE.panelConnection, "/lumenmirror panel off");
+        check(command("lumen mirror panel on") == 1 && Config.INSTANCE.panelConnection && Files.readString(path).contains("\"panelConnection\": true"), "/lumen mirror panel on is applied and saved");
+        check(command("lumen mirror panel off") == 1 && !Config.INSTANCE.panelConnection, "/lumen mirror panel off");
         Files.writeString(path, "{\"panelConnection\": true, \"cooldownSeconds\": 7}");
-        check(command("lumenmirror reload") == 1 && Config.INSTANCE.panelConnection && Config.INSTANCE.cooldownSeconds == 7, "/lumenmirror reload reads the file");
+        check(command("lumen mirror reload") == 1 && Config.INSTANCE.panelConnection && Config.INSTANCE.cooldownSeconds == 7, "/lumen mirror reload reads the file");
         Files.writeString(path, "{broken");
-        check(command("lumenmirror reload") == 0 && command("lumenmirror panel off") == 0 && Config.INSTANCE.panelConnection
+        check(command("lumen mirror reload") == 0 && command("lumen mirror panel off") == 0 && Config.INSTANCE.panelConnection
                 && Files.readString(path).equals("{broken"), "broken config: nothing changes and the file is not overwritten");
         server.getPlayerList().deop(nameAndId);
     }

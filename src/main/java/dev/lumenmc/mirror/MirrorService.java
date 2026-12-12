@@ -287,7 +287,7 @@ public final class MirrorService {
     public static final int CHAT_MAX = 40;
 
     /**
-     * The mirror list as chat lines: one numbered, clickable line per reachable place (it runs {@code /lumenmirror go <id>}), grey
+     * The mirror list as chat lines: one numbered, clickable line per reachable place (it runs {@code /lumen mirror go <id>}), grey
      * lines with the reason for the others. Same data as the screen ({@link #buildOpen}); the server re-checks everything on click.
      */
     public static List<Component> chatList(ServerPlayer player) {
@@ -307,7 +307,7 @@ public final class MirrorService {
             if (e.reachable()) {
                 Component hover = Component.literal(Lang.tr(lang, "lumenmirror.chat.click"));
                 line.append(Component.literal(e.name()).withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
-                        .withClickEvent(new ClickEvent.RunCommand("/lumenmirror go " + e.placeId()))
+                        .withClickEvent(new ClickEvent.RunCommand("/lumen mirror go " + e.placeId()))
                         .withHoverEvent(new HoverEvent.ShowText(hover))));
                 line.append(Component.literal(" (" + cat + ")").withStyle(ChatFormatting.DARK_GRAY));
             } else {
@@ -322,7 +322,7 @@ public final class MirrorService {
         return out;
     }
 
-    /** {@code /lumenmirror go <id>}: same path as the packet (rate limit, every rule, cost), the answer goes to chat. */
+    /** {@code /lumen mirror go <id>}: same path as the packet (rate limit, every rule, cost), the answer goes to chat. */
     public static Gate.Result handleCommand(ServerPlayer player, String placeId) {
         long tick = now(player.level().getServer());
         if (!LIMITER.allow(player.getUUID(), tick)) {
